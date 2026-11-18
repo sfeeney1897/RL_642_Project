@@ -1,0 +1,19 @@
+# Python 3.12. Versions pinned to the set smoke-tested on 2026-11-17; setup commands are in CLAUDE.md.
+
+# RL stack
+gymnasium==1.4.0
+stable-baselines3==2.9.2
+sb3-contrib==2.9.2        # RecurrentPPO
+torch==2.15.0
+
+# Analysis and plotting
+numpy==2.5.5
+scipy==1.18.1             # confidence intervals / significance tests for error bars
+pandas==3.1.1
+matplotlib==3.11.2
+
+# Training and test tooling
+tensorboard==2.21.0       # SB3 tensorboard_log
+tqdm==4.70.1              # model.learn(progress_bar=True)
+rich==15.0.0              # model.learn(progress_bar=True)
+pytest==9.2.0             # environment validation tests

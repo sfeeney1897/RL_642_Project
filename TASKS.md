@@ -1,0 +1,101 @@
+# Task Split
+
+Who owns what for the learned fishery governor project, from Tue Nov 17 to the final submission on **Fri Dec 4, 2026 at 11:59pm**.
+
+The work is split into two tracks of about the same size. **Ahad** builds the simulator and the controllers the learned governor is compared against. **Sean** builds the training and evaluation pipeline that produces the results. The kickoff, code reviews, results review and shared report sections are done together.
+
+Mark a task done by changing `[ ]` to `[x]` and pushing. If you swap tasks or tracks, update this file so it stays the source of truth.
+
+## At a glance
+
+| Area | Ahad: simulator and controllers | Sean: learning and evaluation |
+|---|---|---|
+| Code | Simulator, validation tests, baselines, informed reference, evaluation scenarios | PPO and RecurrentPPO training, hyperparameters, evaluation harness, metrics, statistics, figures |
+| Report | Introduction, related work, problem formulation, baselines, environment parameter choices | Methods, experimental setup, results, RL hyperparameter choices |
+| Also owns | README, video editing and unlisted upload | Main training runs, final report PDF |
+| Video | The problem, the simulator, the baselines (about 2 min) | The learning approach and the results (about 2 min) |
+
+## Ahad: simulator and controllers
+
+This track is the critical path: the real experiments can't start until the simulator works.
+
+**Code**
+
+- [ ] **Sat Nov 21** · **Fishery environment.** Stock dynamics, proportional catch allocation, the welfare reward, the 5-step history observation and the one-step version for RecurrentPPO, 200-step truncation, optional demand noise.
+- [ ] **Sat Nov 21** · **Harvester populations.** The training mixture, shifted mixtures for the zero-shot tests, and a hook to swap harvesters mid-episode for the stretch goal.
+- [ ] **Sat Nov 21** · **Validation tests.** Gymnasium and SB3 env checkers, stock bounds, catch bookkeeping, depletion with no charge, recovery under a feasible charge, peak growth of rK/4 at K/2.
+- [ ] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen.
+- [ ] **Tue Nov 24** · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged.
+- [ ] **Tue Nov 24** · **Informed escapement reference** that knows every harvester's parameters.
+- [ ] **Sun Nov 29** · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses.
+- [ ] *If time allows:* the DP reference, and sensitivity sweeps over ε, r, S₀, c, λ, S_crit and the linear-benefit variant.
+
+**Report sections** (draft by Wed Dec 2)
+
+- [ ] Introduction and motivation
+- [ ] Related work, trimmed from the literature survey
+- [ ] Problem formulation, updated with the final parameter values
+- [ ] Baselines and the informed reference
+- [ ] How the environment and baseline parameters were chosen
+
+**Deliverables**
+
+- [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result.
+- [ ] **Thu Dec 3** · **Video.** Record the problem, simulator and baselines segment, then edit the full video and upload it to YouTube as unlisted.
+
+## Sean: learning and evaluation
+
+Starts on a stand-in environment (Gymnasium's `Pendulum-v1` has the same continuous action and 200-step limit), so nothing waits on the simulator. Switches to the real one when it lands on Nov 21.
+
+**Code**
+
+- [ ] **Wed Nov 18** · **Setup.** Python 3.12 environment from `requirements.txt` (commands in `CLAUDE.md`).
+- [ ] **Sun Nov 22** · **Training scripts.** PPO on the 5-step history and RecurrentPPO on one-step observations, sharing configs, seeds, TensorBoard logs, checkpoints and wall-clock timing.
+- [ ] **Tue Nov 24** · **RL hyperparameters,** chosen and logged. RecurrentPPO gets its own tuning pass instead of reusing PPO's settings.
+- [ ] **Tue Nov 24** · **Evaluation harness.** Runs any controller (learned, baseline or reference) on held-out episodes, carrying the LSTM state for RecurrentPPO.
+- [ ] **Tue Nov 24** · **Metrics, with unit tests.** Discounted return, depletion rate, intervention cost, recovery time, Gini of cumulative harvest.
+- [ ] **Sun Nov 29** · **Main runs.** 5 seeds each of PPO and RecurrentPPO at matched step budgets, evaluated in every scenario.
+- [ ] **Mon Nov 30** · **Statistics and figures.** Error bars that separate seed-to-seed from episode-to-episode variation, plus the results tables.
+- [ ] *If time allows:* the stretch-goal experiment (an unannounced mid-episode population change).
+
+**Report sections** (draft by Wed Dec 2)
+
+- [ ] Methods: the two governors, observation design, training setup
+- [ ] Experimental setup and evaluation protocol
+- [ ] Results, with figures and tables
+- [ ] How the RL hyperparameters were chosen
+
+**Deliverables**
+
+- [ ] **Thu Dec 3** · **Video.** Record the learning approach and results segment.
+- [ ] **Thu Dec 3** · **Final PDF.** Merge the sections, put the video link at the top with the GitHub link (or attach a zip if the repo stays private), compile and check the citations.
+
+## Together
+
+- [ ] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format.
+- [ ] **Ongoing** · **Code review.** Each of you reviews the other's code before it lands on `main`.
+- [ ] **Mon Nov 30** · **Results review.** Look at the figures together and agree on what the report claims.
+- [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of strengths and weaknesses, and the conclusion.
+- [ ] **Thu Dec 3** · **Video intro and proofreading.** Record the intro together and proofread each other's sections.
+- [ ] **Fri Dec 4** · **Submit by 11:59pm.** One of you uploads the report to Canvas. Each of you uploads your own contribution statement.
+
+## Schedule and handoffs
+
+| Date | Who | Milestone |
+|---|---|---|
+| Tue Nov 17 – Wed Nov 18 | Both | Kickoff; environment interface frozen |
+| **Sat Nov 21** | Ahad → Sean | **Handoff 1:** the simulator passes its validation tests, and Sean points the training scripts at it |
+| **Tue Nov 24** | Ahad → Sean | **Handoff 2:** tuned baselines and the informed reference plug into the evaluation harness; first PPO results |
+| Wed Nov 25 – Sun Nov 29 | Both | Thanksgiving week (Nov 26): long training runs go overnight, scenarios get finished, drafting starts |
+| **Mon Nov 30** | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
+| Tue Dec 1 – Wed Dec 2 | Both | Write sections and the README |
+| Thu Dec 3 | Both | Record the video; Ahad edits and uploads it while Sean assembles the PDF; proofread each other's sections |
+| Fri Dec 4 | Both | Buffer day; submit by 11:59pm |
+
+## Worth knowing
+
+- **RecurrentPPO is slow.** In a smoke test on Ahad's Mac, RecurrentPPO trained at about 200 environment steps per second, against about 1,900 for PPO. A million RecurrentPPO steps takes roughly 1.4 hours per seed, so start those runs early and leave them overnight.
+- **Log every parameter choice.** The report has to say how each value was chosen: first try, trial and error, and roughly how many trials. Ahad logs the environment and baseline choices. Sean logs the RL hyperparameters.
+- **Contribution statements.** Each of you privately describes your own role and your partner's. This file is the list to start from.
+- **What the course asks for.** The assignment says teams are "strongly encouraged to collaborate on all aspects together (i.e., pair programming rather than divide-and-conquer)." The kickoff, code reviews, results review and shared writing keep both of you across the whole project, so either of you can explain any part of it.
+- **Swapping.** The two tracks are sized to match, so you can swap them if you prefer.
