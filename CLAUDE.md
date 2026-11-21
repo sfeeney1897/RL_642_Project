@@ -21,6 +21,25 @@ Python 3.12 virtualenv; every dependency is pinned in `requirements.txt`.
 
 Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. Size RecurrentPPO step budgets and seed counts accordingly.
 
+## Claude Code plugins
+
+`.claude/settings.json` turns on the plugins both partners use, all from Anthropic's official marketplace. Committing that file enables them but doesn't download them, so each partner installs them once per clone. Open Claude Code once first, since that registers the official marketplace:
+
+```
+claude plugin install context7@claude-plugins-official --scope project
+claude plugin install superpowers@claude-plugins-official --scope project
+claude plugin install code-review@claude-plugins-official --scope project
+claude plugin install pr-review-toolkit@claude-plugins-official --scope project
+claude plugin install commit-commands@claude-plugins-official --scope project
+```
+
+- `context7`: current Gymnasium, SB3 and sb3-contrib docs. Its MCP server asks for approval on first use. Its index lags the pinned versions (it had Gymnasium 1.2.3 and SB3 2.7.1 on 2026-11-21), so check exact signatures in the installed source under `.venv/lib/python3.12/site-packages/`.
+- `superpowers`: process skills for brainstorming, writing plans, TDD, systematic debugging, and verifying before claiming something works.
+- `code-review`, `pr-review-toolkit`: a first pass before the partner review that every change needs before it lands on `main`.
+- `commit-commands`: `/commit` and `/commit-push-pr`.
+
+Personal choices go in `.claude/settings.local.json`. It is git-ignored and overrides the project file one plugin at a time, so to skip a shared plugin, set its id to `false` there. Coaching mode is optional: Claude scaffolds stubs and you write the logic. To turn it on, run `claude plugin install learning-output-style@claude-plugins-official --scope local`. It already includes explanatory mode, so if that plugin is on, also run `claude plugin disable explanatory-output-style@claude-plugins-official --scope local`.
+
 ## Environment spec (summarized from `lit_survey.tex`)
 
 Stack: Python, custom Gymnasium env, Stable-Baselines3 `PPO` (feedforward governor) vs. sb3-contrib `RecurrentPPO` with `MlpLstmPolicy` (recurrent governor), compared under matched environment-step budgets (also report wall-clock training time).
@@ -59,6 +78,7 @@ All act only through the charge; every non-informed controller gets exactly the 
 
 ## Course rules that affect the code
 
+- **AI tools** (section "Appropriate use of AI tools" at https://people.engr.tamu.edu/guni/csce642/policies.html): allowed on the project for code and writing, but every use must be disclosed (tool and purpose) in a code comment, the README, or the report. Not disclosing is what counts as the violation. Both partners must be able to explain any part of the submission, and are responsible for every bug, including ones an AI introduced. Report only numbers from runs actually performed, and check that every reference exists and supports its claim. The README needs an AI-assistance section.
 - The report must state how every parameter value was chosen (first try, trial and error, roughly how many trials). Tuning/pilot scripts should save their search space, trial count, and chosen value.
 - All borrowed code needs attribution in the report; when adapting code from SB3/Gymnasium docs or elsewhere, leave a comment naming the source.
 - The course prefers one well-analyzed experiment against a clear baseline over many shallow ones.
@@ -71,4 +91,4 @@ All act only through the charge; every non-informed controller gets exactly the 
 ## Repository quirks
 
 - `README.md` is UTF-16LE with CRLF line endings, so grep and exact-string edits fail on it; rewrite it as UTF-8 before editing. All other text files are UTF-8/ASCII with LF.
-- `.gitignore` covers `.venv/`, Python caches, and LaTeX intermediates. Add training-output directories (TensorBoard logs, SB3 model `.zip`s) to it when the code creates them.
+- `.gitignore` covers `.venv/`, Python caches, LaTeX intermediates, and `.claude/settings.local.json`. Add training-output directories (TensorBoard logs, SB3 model `.zip`s) to it when the code creates them.
