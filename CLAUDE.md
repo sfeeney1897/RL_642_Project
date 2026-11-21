@@ -6,11 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two-person RL course project (assignment spec: `course_context.txt`). Practice-type project: train a **governor** that sets a per-unit extraction charge on a simulated fishery shared by heterogeneous, self-interested harvesters, then test whether it generalizes zero-shot to harvester populations unseen in training.
 
-As of 2026-11-17 the repo holds the written plan and the Python environment, but no project code yet. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm**: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
+The simulator lives in `fishery/`, a Gymnasium env scaffolded on 2026-11-21 (design: `docs/design/fishery-env.md`), with its tests in `tests/`. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm**: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
 
 - `report/lit_survey.tex` — **design source of truth** (proposal + literature survey, dated Nov 9). Its Problem Formulation, Baselines, and Experiments sections are the implementation spec. If code must deviate, flag it: the final report has to describe what was actually built.
 - `report/sample.bib` — shared BibTeX database for all report files.
 - `TASKS.md` — who owns each task (Ahad: simulator and controllers; Sean: learning and evaluation), due dates, and handoffs. Check it before starting work, and tick a task's box when it is finished.
+- `docs/design/fishery-env.md` — the environment design: the interface Sean builds against (observation layout, `info` keys, `Fishery-v0`), the placeholder parameters, and who writes what.
 
 ## Setup
 
@@ -18,6 +19,8 @@ Python 3.12 virtualenv; every dependency is pinned in `requirements.txt`.
 
 - macOS/Linux: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 - Windows: `py -3.12 -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt`
+
+Run the tests with `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`). `pytest.ini` turns NumPy RuntimeWarnings into errors, so a 0/0 in the physics fails loudly. SB3's `check_env` re-raises any `TypeError` from `reset` as "The reset() method must accept a `seed` parameter"; the real cause is the chained exception above it.
 
 Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. Size RecurrentPPO step budgets and seed counts accordingly.
 
@@ -55,10 +58,12 @@ Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(
 
 Easy-to-break invariants:
 - The 200-step limit is a training cutoff: end episodes with `truncated=True`; nothing — including depletion — sets `terminated=True`. SB3 bootstraps from the final state only on truncation (rationale: Pardo et al. 2018, cited in the report). The time step is not observed.
-- Observations — feedforward: stock/K + last 5 aggregate extractions + last 5 charges. RecurrentPPO: stock/K + most recent extraction + most recent charge (memory must be learned).
+- Observations — feedforward: stock/K + last 5 aggregate catches `H` + last 5 charges. RecurrentPPO: stock/K + most recent catch + most recent charge (memory must be learned).
 - Custom RecurrentPPO evaluation loops must thread the LSTM `state` and `episode_start` flags through `model.predict`.
 
-Not yet fixed by the report (to be set by pilot runs, and the report must say how): `τ_max`, `K`, `r`, `c`, `λ`, `σ`, `(a_i, b_i)` ranges, and mixture proportions. Also ambiguous: the report calls requested `Q` "extraction" and observes "aggregate extraction", but the adaptive baseline uses "observed aggregate harvest" (`H`) — confirm with the user which the governor sees.
+Not yet fixed by the report (to be set by pilot runs, and the report must say how): `τ_max`, `K`, `r`, `c`, `λ`, `σ`, `(a_i, b_i)` ranges, and mixture proportions.
+
+Decided 2026-11-21: the governor observes the actual aggregate catch `H`, not the requested `Q`. This is the only reading of `lit_survey.tex` that fits both the adaptive baseline's "observed aggregate harvest" and the rule that baselines see exactly what the governor sees (lines 753–758). The final report's observation list should say "aggregate catch" to remove the ambiguity.
 
 ## Controllers to compare against
 
@@ -78,7 +83,7 @@ All act only through the charge; every non-informed controller gets exactly the 
 
 ## Course rules that affect the code
 
-- **AI tools** (section "Appropriate use of AI tools" at https://people.engr.tamu.edu/guni/csce642/policies.html): allowed on the project for code and writing, but every use must be disclosed (tool and purpose) in a code comment, the README, or the report. Not disclosing is what counts as the violation. Both partners must be able to explain any part of the submission, and are responsible for every bug, including ones an AI introduced. Report only numbers from runs actually performed, and check that every reference exists and supports its claim. The README needs an AI-assistance section.
+- **AI tools** (the syllabus's "AI Statement"; the same rules appear under "Appropriate use of AI tools" at https://people.engr.tamu.edu/guni/csce642/policies.html): allowed on the project for code and writing, but every use must be disclosed (tool and purpose) in a code comment, the README, or the report. Not disclosing is what counts as the violation. AI-generated material that informed the work must also be cited in the report like any other source, with an in-text citation and a reference-list entry in `report/sample.bib`. Both partners must be able to explain any part of the submission, possibly one-on-one with the instructor or a TA, and are responsible for every bug, including ones an AI introduced. Report only numbers from runs actually performed, and check that every reference exists and supports its claim. The README needs an AI-assistance section.
 - The report must state how every parameter value was chosen (first try, trial and error, roughly how many trials). Tuning/pilot scripts should save their search space, trial count, and chosen value.
 - All borrowed code needs attribution in the report; when adapting code from SB3/Gymnasium docs or elsewhere, leave a comment naming the source.
 - The course prefers one well-analyzed experiment against a clear baseline over many shallow ones.
