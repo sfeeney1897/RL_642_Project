@@ -64,31 +64,41 @@ def sample_population(
     """
     Draw one episode's harvesters from a population spec, in two steps.
 
-    1. Composition: decide which type each of the n harvesters is. This is
-       modeling choice 2 in docs/design/fishery-env.md:
-         - exact proportions: the same counts every episode (TRAINING with
-           n = 8 always has 6 ordinary and 2 aggressive). Less variation
-           between episodes. Shares such as 1/3 need a rounding rule so the
-           counts still add up to n.
-         - random draw: each harvester's type is drawn independently with
-           the given probabilities. Compositions vary between episodes
-           (sometimes 0 aggressive, sometimes 4), so training sees more variety.
-       Write one sentence for the report on which you chose and why.
-    2. Parameters: draw each harvester's a_i and b_i uniformly from its
+    1. Composition: draw each harvester's type independently, using the spec's
+       proportions as the probabilities. The composition therefore varies
+       between episodes: TRAINING with n = 8 has 2 aggressive harvesters on
+       average, but sometimes 0 and occasionally 4 or more. This is modeling
+       choice 2 in docs/design/fishery-env.md, decided 2026-11-21. It matches
+       the spec's mixture training distribution (lit_survey.tex lines 584-589),
+       gives the governor a hidden demand level to infer from its catch history,
+       and makes the zero-shot shift a change in the mixture proportions.
+    2. Parameters: draw each harvester's a_i and b_i uniformly from its own
        type's a_range and b_range.
 
+    Draw in a fixed order (all n types, then all a, then all b), so a seed
+    always gives the same population. Changing the order later changes which
+    population a seed gives, and earlier runs stop reproducing.
+
     Use:
-        spec.types, spec.proportions: the types and their shares.
+        spec.types, spec.proportions: the types and their probabilities.
         n: the number of harvesters (config.n_harvesters).
         rng: the env's random generator. Draw only from it, never from
             np.random directly, so a seed fixes the whole episode.
-        rng.uniform(low, high), rng.choice(...), rng.permutation(...):
-            generator methods you may need.
+        rng.choice(...), rng.uniform(low, high): the generator methods this needs.
 
     Returns:
         (a, b, type_names): arrays of n floats, and a list of n type names.
     """
-    ################################
-    #   YOUR IMPLEMENTATION HERE   #
-    ################################
-    pass
+
+    idx = rng.choice(len(spec.types), size=n, p=spec.proportions)
+
+    a_low = np.array([spec.types[k].a_range[0] for k in idx])
+    a_high = np.array([spec.types[k].a_range[1] for k in idx])
+    b_low = np.array([spec.types[k].b_range[0] for k in idx])
+    b_high = np.array([spec.types[k].b_range[1] for k in idx])
+
+    a = rng.uniform(a_low, a_high)   # all n a's first
+    b = rng.uniform(b_low, b_high)   # then all n b's
+    type_names = [spec.types[k].name for k in idx]
+
+    return a, b, type_names
