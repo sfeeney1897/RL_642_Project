@@ -65,6 +65,10 @@ Not yet fixed by the report (to be set by pilot runs, and the report must say ho
 
 Decided 2026-11-21: the governor observes the actual aggregate catch `H`, not the requested `Q`. This is the only reading of `lit_survey.tex` that fits both the adaptive baseline's "observed aggregate harvest" and the rule that baselines see exactly what the governor sees (lines 753–758). The final report's observation list should say "aggregate catch" to remove the ambiguity.
 
+Two more modeling choices were decided on 2026-11-21 (Ahad, on Claude's recommendation). `docs/design/fishery-env.md` records the reasoning. Claude drafted the report sentences below, which the report's AI-use statement covers. When they go into the report, write `75\%`, `25\%` and `$\tau = 0$` in LaTeX, and update the percentages if the pilot runs change `TRAINING`'s proportions.
+- **Population composition: a random draw.** "We draw each harvester's type independently according to the mixture proportions (75% ordinary and 25% aggressive in training) rather than fixing the number of each type, because this matches how our formulation defines the training distribution, makes the population's composition, and with it total demand, vary between episodes so that the governor has something to infer from its catch history, and turns the zero-shot test into a shift in mixture proportions under which heavily aggressive fisheries are rare, but possible, during training."
+- **History at reset: zeros.** "We fill the observation history with zeros at reset (no catch and no charge yet) rather than with an unregulated pre-history, because a pre-history would reveal the population's total demand at τ = 0 in the very first observation, handing the governor the hidden information it is meant to infer, whereas zeros reveal only how many of the first k steps have passed, which the recurrent governor can also infer because its memory is reset at the start of every episode."
+
 ## Controllers to compare against
 
 All act only through the charge; every non-informed controller gets exactly the governor's observations and charge bounds.

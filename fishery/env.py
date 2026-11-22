@@ -5,7 +5,9 @@ Observation, with k = history_len and the most recent entry first:
     [S/K, H[t-1]/K, ..., H[t-k]/K, tau[t-1]/tau_max, ..., tau[t-k]/tau_max]
 
 k = 5 for the feedforward PPO governor and k = 1 for RecurrentPPO. H is the actual
-catch, not the requested Q (decided 2026-11-21; lit_survey.tex lines 753-758).
+catch, not the requested Q (decided 2026-11-21; lit_survey.tex lines 753-758). At reset
+the history is all zeros (no catch and no charge yet, also decided 2026-11-21), so the
+first observation is [S_0/K, 0, ..., 0].
 
 Episodes never terminate. They are truncated after config.max_steps steps, because the
 200-step limit is a training cutoff, not the end of the fishery (Pardo et al. 2018).
@@ -105,30 +107,24 @@ class FisheryEnv(gym.Env):
 
     def _init_history(self) -> None:
         """
-        Fill the observation history before the first step. This is modeling
-        choice 1 in docs/design/fishery-env.md: nothing has happened yet, so
-        something has to stand in for the last k catches and charges.
+        Fill the observation history before the first step with zeros: no catch
+        and no charge yet. This is modeling choice 1 in docs/design/fishery-env.md,
+        decided 2026-11-21. Nothing has happened before reset, so something has to
+        stand in for the last k catches and charges.
 
-          - zeros: "no catch, no charge". Simple, but the governor never sees
-            this pattern again later in an episode, and during the first k steps
-            the number of zeros left tells it how many steps have passed since
-            reset, which slightly bends "the time step is not observed".
-          - an unregulated pre-history: pretend the fishery ran with no charge
-            before the governor took over. Every past charge is 0 and every past
-            catch is what this population would take at tau = 0 from the starting
-            stock. It reads like a regulator inheriting a fishery with records,
-            but it hands the governor a hint about total demand in its very first
-            observation. Compute that catch with the functions in fishery.dynamics.
-
-        Write one sentence for the report on which you chose and why.
+        Zeros were chosen over an unregulated pre-history (every past charge 0, and
+        every past catch what this population would take at tau = 0). That
+        pre-history would show the population's total demand in the very first
+        observation, which is the hidden information the governor is meant to
+        infer. Zeros reveal only how many of the first k steps have passed since
+        reset, and the recurrent governor can infer that too, because its memory
+        is reset at the start of every episode.
 
         Use:
             self.history_len: k.
             self._catch_history, self._charge_history: arrays of length k to fill
                 with raw values (H in stock units, tau in charge units);
                 _get_obs() normalizes them.
-            self._stock, self._a, self._b, self.config: the episode's start.
-            dynamics.requests, dynamics.catch_and_allocate: if your choice needs them.
         """
         ################################
         #   YOUR IMPLEMENTATION HERE   #
