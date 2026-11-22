@@ -241,6 +241,22 @@ def test_history_is_most_recent_first(k):
         assert obs[2 + k] == pytest.approx(first["charge"] / cfg.tau_max)  # tau[t-2]
 
 
+@pytest.mark.parametrize("k", [5, 1])
+def test_history_starts_as_zeros_every_episode(k):
+    # Modeling choice 1 (docs/design/fishery-env.md): before the first step the history is all
+    # zeros, so the first observation is [S_0/K, 0, ..., 0]. A later reset must clear the
+    # history the previous episode left behind, or information would leak across episodes.
+    env = FisheryEnv(history_len=k)
+    zeros = np.zeros(2 * k, dtype=np.float32)
+    obs, info = env.reset(seed=0)
+    assert obs[0] == pytest.approx(info["stock"] / env.config.carrying_capacity)
+    np.testing.assert_array_equal(obs[1:], zeros)
+    for _ in range(3):
+        env.step(np.array([0.0], dtype=np.float32))  # tau = tau_max / 2, so the history fills up
+    obs, _ = env.reset(seed=1)
+    np.testing.assert_array_equal(obs[1:], zeros)
+
+
 def test_same_seed_same_episode(make_env, rollout):
     first = rollout(make_env(noise_sigma=0.01), steps=50, seed=7)
     again = rollout(make_env(noise_sigma=0.01), steps=50, seed=7)
