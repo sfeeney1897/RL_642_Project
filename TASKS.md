@@ -21,10 +21,10 @@ This track is the critical path: the real experiments can't start until the simu
 
 **Code**
 
-- [ ] **Sat Nov 21** · **Fishery environment.** Stock dynamics, proportional catch allocation, the welfare reward, the 5-step history observation and the one-step version for RecurrentPPO, 200-step truncation, optional demand noise.
-- [ ] **Sat Nov 21** · **Harvester populations.** The training mixture, shifted mixtures for the zero-shot tests, and a hook to swap harvesters mid-episode for the stretch goal.
-- [ ] **Sat Nov 21** · **Validation tests.** Gymnasium and SB3 env checkers, stock bounds, catch bookkeeping, depletion with no charge, recovery under a feasible charge, peak growth of rK/4 at K/2.
-- [ ] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen.
+- [x] **Sat Nov 21** · **Fishery environment.** Stock dynamics, proportional catch allocation, the welfare reward, the 5-step history observation and the one-step version for RecurrentPPO, 200-step truncation, optional demand noise. It is the `fishery/` package, registered as `Fishery-v0`; `docs/design/fishery-env.md` has the interface Sean builds against.
+- [x] **Sat Nov 21** · **Harvester populations.** The training mixture, shifted mixtures for the zero-shot tests, and a hook to swap harvesters mid-episode for the stretch goal. Done so far: `TRAINING`, the first shift (`AGGRESSIVE_HEAVY`) and the `replace_harvesters` hook. The other shifted mixtures come with the evaluation scenarios.
+- [x] **Sat Nov 21** · **Validation tests.** Gymnasium and SB3 env checkers, stock bounds, catch bookkeeping, depletion with no charge, recovery under a feasible charge, peak growth of rK/4 at K/2. They live in `tests/` and run with `.venv/bin/python -m pytest`. Depletion and recovery are checked on a fixed stand-in population, so the pilot runs check the random training mix.
+- [ ] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen. Check that the training mix depletes with no charge and recovers under a feasible charge across many episodes, and rerun `tests/test_scenarios.py` after each change.
 - [ ] **Tue Nov 24** · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged.
 - [ ] **Tue Nov 24** · **Informed escapement reference** that knows every harvester's parameters.
 - [ ] **Sun Nov 29** · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses.
@@ -72,7 +72,7 @@ Starts on a stand-in environment (Gymnasium's `Pendulum-v1` has the same continu
 
 ## Together
 
-- [ ] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format.
+- [ ] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format. Status on Nov 22: Ahad decided that the governor sees H (not Q), that a population's composition is a random draw, and that the history starts as zeros at reset. The interface is written up in `docs/design/fishery-env.md`, and Sean's OK on all of it is pending in the Handoff 1 PR. The pilot ranges come with the pilot runs.
 - [ ] **Ongoing** · **Code review.** Each of you reviews the other's code before it lands on `main`.
 - [ ] **Mon Nov 30** · **Results review.** Look at the figures together and agree on what the report claims.
 - [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of strengths and weaknesses, and the conclusion.
@@ -99,3 +99,4 @@ Starts on a stand-in environment (Gymnasium's `Pendulum-v1` has the same continu
 - **Contribution statements.** Each of you privately describes your own role and your partner's. This file is the list to start from.
 - **What the course asks for.** The assignment says teams are "strongly encouraged to collaborate on all aspects together (i.e., pair programming rather than divide-and-conquer)." The kickoff, code reviews, results review and shared writing keep both of you across the whole project, so either of you can explain any part of it.
 - **Swapping.** The two tracks are sized to match, so you can swap them if you prefer.
+- **Merging PRs.** Use "Create a merge commit" rather than "Squash and merge". Squashing replaces a branch's commits with a new one, so a long-running branch such as `ahad-dev` would show its old commits again in its next PR.
