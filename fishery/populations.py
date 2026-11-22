@@ -29,22 +29,34 @@ class HarvesterType:
     def __post_init__(self):
         for label, (low, high) in (("a_range", self.a_range), ("b_range", self.b_range)):
             if not 0 < low <= high:
-                raise ValueError(f"{self.name}: {label} must satisfy 0 < low <= high, got {(low, high)}")
+                raise ValueError(
+                    f"{self.name}: {label} must satisfy 0 < low <= high, got {(low, high)}"
+                )
+
+
+# rng.choice rejects probabilities whose sum misses 1 by more than about 1.5e-8. PopulationSpec
+# is stricter than that, so any spec that can be created can also be sampled.
+_PROPORTION_SUM_TOL = 1e-9
 
 
 @dataclass(frozen=True)
 class PopulationSpec:
-    """A mixture of harvester types, with each type's share of the population."""
+    """A mixture of harvester types. Each harvester's type is drawn independently with
+    these proportions as probabilities (see sample_population), so a proportion is the
+    type's expected share of a population, not a fixed count."""
 
     name: str
     types: tuple[HarvesterType, ...]
-    proportions: tuple[float, ...]
+    proportions: tuple[float, ...]  # the probability of each type; they sum to 1
 
     def __post_init__(self):
         if len(self.types) == 0 or len(self.types) != len(self.proportions):
             raise ValueError(f"{self.name}: needs one proportion per type")
-        if any(p < 0 for p in self.proportions) or not np.isclose(sum(self.proportions), 1.0):
-            raise ValueError(f"{self.name}: proportions must be non-negative and sum to 1")
+        total = sum(self.proportions)
+        if any(p < 0 for p in self.proportions) or abs(total - 1.0) > _PROPORTION_SUM_TOL:
+            raise ValueError(
+                f"{self.name}: proportions must be non-negative and sum to 1, got a sum of {total}"
+            )
 
 
 # Shut-off charge a/b: ordinary harvesters stop at a charge between 0.33 and 1.33, so the

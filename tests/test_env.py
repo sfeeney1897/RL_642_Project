@@ -25,6 +25,7 @@ from fishery import (
     FisheryEnv,
     HarvesterType,
     PopulationSpec,
+    sample_population,
 )
 from fishery.dynamics import charge_from_action
 
@@ -92,6 +93,18 @@ def test_population_specs_validate():
         HarvesterType("bad", a_range=(0.04, 0.02), b_range=(0.03, 0.06))  # low > high
 
 
+def test_population_spec_accepts_only_what_sampling_accepts():
+    # rng.choice rejects probabilities whose sum is off by more than about 1.5e-8, so a spec
+    # that slightly misses 1 must fail when it is created, not at the first reset. Sums that
+    # miss 1 only by float rounding (0.1 + 0.2 + 0.7) must still be accepted and sampled.
+    third = HarvesterType("third", a_range=(0.03, 0.05), b_range=(0.01, 0.02))
+    with pytest.raises(ValueError):
+        PopulationSpec("bad", (ORDINARY, AGGRESSIVE, third), (0.33333, 0.33333, 0.33333))
+    for proportions in [(0.1, 0.2, 0.7), (1 / 3, 1 / 3, 1 / 3)]:
+        spec = PopulationSpec("ok", (ORDINARY, AGGRESSIVE, third), proportions)
+        sample_population(spec, 8, np.random.default_rng(0))
+
+
 @pytest.mark.parametrize(
     "u, fraction_of_tau_max", [(-1.0, 0.0), (0.0, 0.5), (1.0, 1.0), (5.0, 1.0), (-3.0, 0.0)]
 )
@@ -152,6 +165,27 @@ def test_initial_stock_is_drawn_from_the_training_range():
     stocks = [env.reset(seed=seed)[1]["stock"] for seed in range(200)]
     assert min(stocks) >= 0.2 and max(stocks) <= 1.0
     assert max(stocks) - min(stocks) > 0.6  # spread across the range, not stuck at one value
+
+
+def test_population_does_not_depend_on_the_initial_stock_option():
+    # The same seed gives the same harvesters whether S_0 is drawn or set, so evaluation
+    # scenarios that change only S_0 (healthy vs depleted) compare the same fisheries.
+    env = FisheryEnv()
+    _, drawn = env.reset(seed=7)
+    _, given = env.reset(seed=7, options={"initial_stock": 0.5})
+    np.testing.assert_array_equal(drawn["a"], given["a"])
+    np.testing.assert_array_equal(drawn["b"], given["b"])
+    assert drawn["types"] == given["types"]
+
+
+def test_bad_initial_stock_leaves_the_episode_unchanged():
+    env = FisheryEnv()
+    _, before = env.reset(seed=3)
+    with pytest.raises(ValueError):
+        env.reset(options={"initial_stock": 1.5})
+    a, b = env.population_params
+    np.testing.assert_array_equal(a, before["a"])
+    np.testing.assert_array_equal(b, before["b"])
 
 
 def test_step_info_keys_and_reward_decomposition():

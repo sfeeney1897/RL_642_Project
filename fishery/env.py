@@ -63,7 +63,7 @@ class FisheryEnv(gym.Env):
     # --- reset ----------------------------------------------------------------------------
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
-        """Start an episode: draw S_0 and a new population, then fill the history.
+        """Start an episode: draw a new population, then S_0, then fill the history.
 
         options["initial_stock"] sets S_0 (same units as K) instead of drawing it.
         """
@@ -71,16 +71,19 @@ class FisheryEnv(gym.Env):
         cfg = self.config
         options = options or {}
 
+        # Check the option before drawing anything, so a bad value leaves the episode unchanged.
         if "initial_stock" in options:
             stock = float(options["initial_stock"])
             if not 0.0 <= stock <= cfg.carrying_capacity:
                 raise ValueError(f"initial_stock must be in [0, K], got {stock}")
-        else:
+
+        # The population is drawn before S_0, so a seed gives the same harvesters whether S_0
+        # is drawn or set: scenarios that change only S_0 then compare the same fisheries.
+        a, b, types = sample_population(self.population, cfg.n_harvesters, self.np_random)
+        if "initial_stock" not in options:
             low, high = cfg.initial_stock_range
             stock = float(self.np_random.uniform(low, high)) * cfg.carrying_capacity
         self._stock = stock
-
-        a, b, types = sample_population(self.population, cfg.n_harvesters, self.np_random)
         self._a = np.asarray(a, dtype=float)
         self._b = np.asarray(b, dtype=float)
         self._types = list(types)

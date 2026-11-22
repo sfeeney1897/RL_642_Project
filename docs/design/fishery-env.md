@@ -24,6 +24,7 @@ Build the spec's fishery simulator as one Gymnasium environment. Sean's PPO and 
 
 - **The observation uses the actual catch H, not the requested Q.** Ahad decided this on 2026-11-21, based on `lit_survey.tex` lines 753–758.
 - **Approach A.** Ahad decided this on 2026-11-21.
+- **A population's composition is a random draw.** Each harvester's type is drawn independently, with the spec's proportions as probabilities, so the number of each type varies between episodes. Ahad decided this on 2026-11-21, on Claude's recommendation. It matches the spec's mixture training distribution (`lit_survey.tex` lines 584–589), it gives the governor a hidden demand level to infer from its catch history, and it makes the zero-shot shift a change in the mixture proportions.
 - **The code is written from scratch.** Only the stub format comes from the course homework repo, not any of its code. The homework license forbids publishing solutions, and reused prior work would have to be cited as such. Agreed on 2026-11-21.
 - Claude's calls, open to correction:
   - Units are normalized, with `K = 1` by default.
@@ -44,7 +45,7 @@ env = gymnasium.make("Fishery-v0", history_len=1)  # equivalent, via the registr
 | Action | `Box(-1, 1, (1,), float32)`. The env clips `u`, then maps it to `tau = (tau_max / 2) * (u + 1)`. |
 | Observation | `Box(0, 1, (1 + 2k,), float32)` with `k = history_len`: `[S/K, H[t-1]/K, ..., H[t-k]/K, tau[t-1]/tau_max, ..., tau[t-k]/tau_max]`, most recent first. `k = 5` gives 11 values (PPO); `k = 1` gives 3 values (RecurrentPPO). |
 | Episode end | `truncated=True` after `max_steps` (200) steps. `terminated` is always `False`. |
-| `reset(seed, options)` | `S_0 ~ U[0.2K, K]` unless `options["initial_stock"]` gives `S_0` (same units as K). The population is resampled from the spec on every reset. |
+| `reset(seed, options)` | `S_0 ~ U[0.2K, K]` unless `options["initial_stock"]` gives `S_0` (same units as K). The population is resampled from the spec on every reset, before `S_0`, so a seed gives the same harvesters whether `S_0` is drawn or set. |
 | reset `info` | `stock`, `a`, `b`, `types`. These are for analysis only; controllers other than the informed reference must not read them. |
 | step `info` | `stock` (S_t, before harvest), `charge` (tau_t), `requests` (q, shape N), `total_request` (Q), `harvests` (h, shape N), `total_harvest` (H), `escapement` (X), `next_stock` (S_t+1), `benefit`, `intervention_cost`, `depletion_penalty`, `depleted` (S_t+1 < S_crit) |
 | Privileged access | `env.unwrapped.population_params` returns `(a, b)`. Only the informed reference may use it. |
@@ -80,7 +81,7 @@ The placeholders are Claude's first-try values, chosen so the validation conditi
 | ordinary | U[0.02, 0.04] | U[0.03, 0.06] | 0.33–1.33 |
 | aggressive (higher demand, less responsive) | U[0.04, 0.08] | U[0.02, 0.04] | 1–4 |
 
-`TRAINING` is 75% ordinary and 25% aggressive. `AGGRESSIVE_HEAVY` is 25/75 and is the first zero-shot shift; the other shifts come with the evaluation-scenarios task. All values are placeholders for the pilots.
+In `TRAINING`, each harvester is ordinary with probability 0.75 and aggressive with probability 0.25, so a population of 8 has 2 aggressive harvesters on average but sometimes none and occasionally 4 or more. `AGGRESSIVE_HEAVY` uses 0.25 and 0.75 and is the first zero-shot shift; the other shifts come with the evaluation-scenarios task. All values are placeholders for the pilots.
 
 ## Files
 
@@ -106,7 +107,7 @@ pytest.ini               test paths
 Two of Ahad's TODOs are modeling choices the report must justify:
 
 1. **What fills the observation history at reset,** before any step has happened.
-2. **How a population's composition is drawn:** the exact proportions every episode (for example, 2 of 8 aggressive) or a random draw each episode.
+2. **How a population's composition is drawn:** the exact proportions every episode (for example, 2 of 8 aggressive) or a random draw each episode. Decided on 2026-11-21: the random draw (see Decisions).
 
 ## Done means
 
