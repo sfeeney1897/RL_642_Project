@@ -126,10 +126,9 @@ class FisheryEnv(gym.Env):
                 with raw values (H in stock units, tau in charge units);
                 _get_obs() normalizes them.
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        self._catch_history.fill(0)
+        self._charge_history.fill(0)
 
     # --- step -----------------------------------------------------------------------------
 
@@ -160,10 +159,36 @@ class FisheryEnv(gym.Env):
             info comes from self._step_info(...), called with the stock from before the
             step (S_t) and the new one (S_{t+1}).
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        cfg = self.config
+        stock = self._stock
+        tau = dynamics.charge_from_action(action, cfg.tau_max)
+        noise_sigma = cfg.noise_sigma
+        if noise_sigma > 0:
+            noise = self.np_random.uniform(-noise_sigma, noise_sigma, cfg.n_harvesters)
+        else:
+            noise = None
+
+        q = dynamics.requests(self._a, self._b, tau, noise)
+        H, h = dynamics.catch_and_allocate(q, stock, cfg.epsilon)
+        X = stock - H
+        next_stock = float(dynamics.regrowth(X, cfg.growth_rate, cfg.carrying_capacity))
+        benefit, intervention_cost, depletion_penalty = dynamics.reward_terms(
+            h, tau, next_stock, cfg
+        )
+
+        self._push_history(H, tau)
+
+        info = self._step_info(
+            stock, tau, q, H, h, X, next_stock, benefit, intervention_cost, depletion_penalty
+        )
+
+        self._t += 1
+        self._stock = next_stock
+        truncated = self._t >= cfg.max_steps
+        reward = benefit - intervention_cost - depletion_penalty
+
+        return (self._get_obs(), reward, False, truncated, info)
 
     # --- helpers (Claude) -----------------------------------------------------------------
 
