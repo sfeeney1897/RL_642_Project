@@ -258,6 +258,26 @@ def test_history_starts_as_zeros_every_episode(k):
     np.testing.assert_array_equal(obs[1:], zeros)
 
 
+def test_observation_shows_the_actual_catch_not_the_requests():
+    # Decided 2026-11-21 (CLAUDE.md, design doc): the history holds the actual catch H, not the
+    # requested Q. They differ only when the cap binds, so start from a depleted stock at tau = 0.
+    env = FisheryEnv()
+    env.reset(seed=0, options={"initial_stock": 0.05})
+    obs, _, _, _, info = env.step(np.array([-1.0], dtype=np.float32))
+    assert info["total_harvest"] < info["total_request"]  # the cap binds
+    assert obs[1] == pytest.approx(info["total_harvest"] / env.config.carrying_capacity)
+
+
+def test_noise_is_drawn_per_harvester(fixed_ordinary):
+    # The spec's eta_i is one draw per harvester. The harvesters here are identical and tau = 0
+    # clips nobody, so any spread in the requests comes from the noise: one shared draw would
+    # give eight equal requests.
+    env = FisheryEnv(FisheryConfig(noise_sigma=0.01), population=fixed_ordinary)
+    env.reset(seed=0)
+    _, _, _, _, info = env.step(np.array([-1.0], dtype=np.float32))
+    assert np.unique(info["requests"]).size == env.config.n_harvesters
+
+
 def test_same_seed_same_episode(make_env, rollout):
     first = rollout(make_env(noise_sigma=0.01), steps=50, seed=7)
     again = rollout(make_env(noise_sigma=0.01), steps=50, seed=7)
