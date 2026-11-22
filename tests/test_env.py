@@ -252,7 +252,8 @@ def test_history_starts_as_zeros_every_episode(k):
     assert obs[0] == pytest.approx(info["stock"] / env.config.carrying_capacity)
     np.testing.assert_array_equal(obs[1:], zeros)
     for _ in range(3):
-        env.step(np.array([0.0], dtype=np.float32))  # tau = tau_max / 2, so the history fills up
+        obs, *_ = env.step(np.array([0.0], dtype=np.float32))  # tau = tau_max / 2
+    assert np.any(obs[1:] != 0)  # the history filled up, so the next reset has something to clear
     obs, _ = env.reset(seed=1)
     np.testing.assert_array_equal(obs[1:], zeros)
 
