@@ -29,7 +29,7 @@ def test_depletes_without_charge(make_env, rollout, fixed_ordinary):
     replace, r K / 4 (0.125 with the defaults). If the pilot runs change r or K so
     that this no longer holds, that first assert fails and says why.
     """
-    env = make_env(population=fixed_ordinary)
+    env = make_env(population=fixed_ordinary, fleet_change_prob=0.0)  # a fixed fleet
     cfg = env.config
 
     # By hand: at tau = 0 each of the 8 harvesters requests a_i = 0.03, so total
@@ -53,7 +53,7 @@ def test_recovers_under_feasible_charge(make_env, rollout, fixed_ordinary):
     defaults, tau_max (2) is above every harvester's shut-off charge a / b = 0.6,
     so nobody fishes and the stock only regrows.
     """
-    env = make_env(population=fixed_ordinary)
+    env = make_env(population=fixed_ordinary, fleet_change_prob=0.0)  # a fixed fleet
     cfg = env.config
 
     infos = rollout(env, u=1.0, steps=50, initial_stock=0.2 * cfg.carrying_capacity)

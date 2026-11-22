@@ -46,11 +46,13 @@ env = gymnasium.make("Fishery-v0", history_len=1)  # equivalent, via the registr
 | Action | `Box(-1, 1, (1,), float32)`. The env clips `u`, then maps it to `tau = (tau_max / 2) * (u + 1)`. |
 | Observation | `Box(0, 1, (1 + 2k,), float32)` with `k = history_len`: `[S/K, H[t-1]/K, ..., H[t-k]/K, tau[t-1]/tau_max, ..., tau[t-k]/tau_max]`, most recent first. `k = 5` gives 11 values (PPO); `k = 1` gives 3 values (RecurrentPPO). At reset the history is all zeros, so the first observation is `[S_0/K, 0, ..., 0]`. |
 | Episode end | `truncated=True` after `max_steps` (200) steps. `terminated` is always `False`. |
-| `reset(seed, options)` | `S_0 ~ U[0.2K, K]` unless `options["initial_stock"]` gives `S_0` (same units as K). The population is resampled from the spec on every reset, before `S_0`, so a seed gives the same harvesters whether `S_0` is drawn or set. |
-| reset `info` | `stock`, `a`, `b`, `types`. These are for analysis only; controllers other than the informed reference must not read them. |
-| step `info` | `stock` (S_t, before harvest), `charge` (tau_t), `requests` (q, shape N), `total_request` (Q), `harvests` (h, shape N), `total_harvest` (H), `escapement` (X), `next_stock` (S_t+1), `benefit`, `intervention_cost`, `depletion_penalty`, `depleted` (S_t+1 < S_crit) |
-| Privileged access | `env.unwrapped.population_params` returns `(a, b)`. Only the informed reference may use it. |
-| Stretch-goal hook | `env.unwrapped.replace_harvesters(indices, a, b)` swaps harvesters mid-episode. |
+| `reset(seed, options)` | `S_0 ~ U[0.2K, K]` unless `options["initial_stock"]` gives `S_0` (same units as K). The population is resampled from the spec on every reset, then the episode's fleet-change schedule is drawn, then `S_0`. A seed therefore gives the same harvesters and schedule whether `S_0` is drawn or set. |
+| Fleet change | At most one per episode, unannounced: with probability `fleet_change_prob`, at a step drawn from `fleet_change_window`, each harvester leaves with probability `fleet_turnover`, and newcomers drawn from `change_population` (default: the episode's own spec) take the leavers' places. Configs that differ only in these settings give the same population and `S_0` for a seed. See `docs/design/fleet-changes-and-pilots.md`. |
+| reset `info` | `stock`, `a`, `b`, `types`, `fleet_change_step` (the change step, or None). These are for analysis only; controllers other than the informed reference must not read them. |
+| step `info` | `stock` (S_t, before harvest), `charge` (tau_t), `requests` (q, shape N), `total_request` (Q), `harvests` (h, shape N), `total_harvest` (H), `escapement` (X), `next_stock` (S_t+1), `benefit`, `intervention_cost`, `depletion_penalty`, `depleted` (S_t+1 < S_crit), `fleet_changed` (True only on the change step) |
+| Privileged access | `env.unwrapped.population_params` returns `(a, b)` for the current fleet, so it reflects a change. Only the informed reference may use it. |
+| Manual changes | `env.unwrapped.replace_harvesters(indices, a, b, type_name)` swaps harvesters mid-episode. `type_name` is one name, or one per index. The scheduled change uses it, and evaluation scripts can call it for a change at an exact step. |
+| Constructor | `FisheryEnv(config=None, population=None, history_len=5, render_mode=None, change_population=None)`. `gymnasium.make("Fishery-v0", ...)` passes the same keywords. |
 
 The reward is `benefit - intervention_cost - depletion_penalty`, using the already-weighted terms in `info`. That way Sean's metrics (cost, depletion rate, recovery time, Gini of cumulative harvest) all come from the step `info` without re-deriving anything.
 
@@ -70,6 +72,9 @@ The reward is `benefit - intervention_cost - depletion_penalty`, using the alrea
 | c | 0.05 | placeholder |
 | λ | 1.0 | placeholder |
 | σ | 0.0 (robustness runs set it) | placeholder |
+| `fleet_change_prob` | 0.5 | placeholder (added 2026-11-22) |
+| `fleet_change_window` | [50, 150) | placeholder (added 2026-11-22) |
+| `fleet_turnover` | 0.5 | placeholder (added 2026-11-22) |
 
 The placeholders are Claude's first-try values, chosen so the validation conditions hold. With r = 0.5, the maximum sustainable catch is rK/4 = 0.125 per step. The training population's expected demand is about 0.30 at tau = 0, so the stock depletes without a charge. At tau_max it is about 0.01, so the stock can recover from 0.2 K. Pilot runs on Sun Nov 22 replace these values, and the report must say how.
 

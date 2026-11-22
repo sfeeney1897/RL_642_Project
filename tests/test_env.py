@@ -29,7 +29,7 @@ from fishery import (
 )
 from fishery.dynamics import charge_from_action
 
-RESET_INFO_KEYS = {"stock", "a", "b", "types"}
+RESET_INFO_KEYS = {"stock", "a", "b", "types", "fleet_change_step"}
 STEP_INFO_KEYS = {
     "stock",
     "charge",
@@ -43,6 +43,7 @@ STEP_INFO_KEYS = {
     "intervention_cost",
     "depletion_penalty",
     "depleted",
+    "fleet_changed",
 }
 
 
@@ -78,6 +79,32 @@ def test_config_defaults_match_spec():
     ],
 )
 def test_config_rejects_out_of_range_values(field, value):
+    with pytest.raises(ValueError):
+        FisheryConfig(**{field: value})
+
+
+def test_fleet_change_defaults():
+    # Placeholders until the pilot runs set them (docs/design/fleet-changes-and-pilots.md).
+    cfg = FisheryConfig()
+    assert cfg.fleet_change_prob == 0.5
+    assert cfg.fleet_change_window == (50, 150)
+    assert cfg.fleet_turnover == 0.5
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("fleet_change_prob", -0.1),
+        ("fleet_change_prob", 1.1),
+        ("fleet_turnover", -0.1),
+        ("fleet_turnover", 1.1),
+        ("fleet_change_window", (150, 50)),  # lo must be below hi
+        ("fleet_change_window", (-1, 10)),  # no step before 0
+        ("fleet_change_window", (0, 201)),  # no step at or after max_steps = 200
+        ("fleet_change_window", (50.5, 100)),  # steps are integers
+    ],
+)
+def test_config_rejects_bad_fleet_change_settings(field, value):
     with pytest.raises(ValueError):
         FisheryConfig(**{field: value})
 
@@ -324,3 +351,146 @@ def test_replace_harvesters_swaps_only_the_given_indices():
     np.testing.assert_array_equal(b_after[2:], b_before[2:])
     _, _, _, _, info = env.step(np.array([-1.0], dtype=np.float32))  # tau = 0, so request = a
     assert info["requests"][0] == pytest.approx(0.5)
+
+
+def test_replace_harvesters_accepts_one_type_name_per_index():
+    # Newcomers in a fleet change can be of different types, so each index gets its own name.
+    env = FisheryEnv()
+    env.reset(seed=0)
+    env.replace_harvesters(
+        [0, 1], a=[0.05, 0.06], b=[0.03, 0.03], type_name=["ordinary", "aggressive"]
+    )
+    assert env._types[:2] == ["ordinary", "aggressive"]
+    with pytest.raises(ValueError):
+        env.replace_harvesters([0, 1], a=0.05, b=0.03, type_name=["ordinary"])  # one name per index
+
+
+# --- Fleet changes (fail until Task 2 of the fleet-changes plan) --------------------------
+# docs/design/fleet-changes-and-pilots.md: at most one unannounced change per episode, drawn at
+# reset after the population and before S_0, always with the same number of draws.
+
+ALWAYS = FisheryConfig(fleet_change_prob=1.0, fleet_turnover=1.0, fleet_change_window=(50, 51))
+HOLD = np.array([0.0], dtype=np.float32)  # tau = tau_max / 2 on every step
+
+
+def test_fleet_change_happens_once_at_the_scheduled_step():
+    env = FisheryEnv(ALWAYS)
+    _, info = env.reset(seed=0)
+    assert info["fleet_change_step"] == 50
+    a0, b0 = env.population_params
+    flags = []
+    for t in range(200):
+        if t == 50:
+            a_before, b_before = env.population_params  # 50 steps done, step 50 not yet run
+        flags.append(env.step(HOLD)[4]["fleet_changed"])
+    assert True in flags and flags.index(True) == 50 and sum(flags) == 1
+    np.testing.assert_array_equal(a_before, a0)
+    np.testing.assert_array_equal(b_before, b0)
+    a1, b1 = env.population_params
+    assert np.all(a1 != a0) and np.all(b1 != b0)  # turnover 1: every harvester was replaced
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        FisheryConfig(fleet_change_prob=0.0),
+        FisheryConfig(fleet_change_prob=1.0, fleet_turnover=0.0),
+    ],
+    ids=["no_draw", "nobody_leaves"],
+)
+def test_no_change_without_a_draw_or_a_leaver(cfg):
+    # Passes on the stubs by design: it guards the no-change path.
+    env = FisheryEnv(cfg)
+    _, info = env.reset(seed=0)
+    assert info["fleet_change_step"] is None
+    a0, b0 = env.population_params
+    assert not any(env.step(HOLD)[4]["fleet_changed"] for _ in range(200))
+    a1, b1 = env.population_params
+    np.testing.assert_array_equal(a1, a0)
+    np.testing.assert_array_equal(b1, b0)
+
+
+def test_change_step_stays_in_the_window_and_reaches_both_ends():
+    env = FisheryEnv(FisheryConfig(fleet_change_prob=1.0, fleet_turnover=1.0))
+    steps = {env.reset(seed=seed)[1]["fleet_change_step"] for seed in range(3000)}
+    assert steps <= set(range(50, 150))  # never outside [lo, hi)
+    assert {50, 149} <= steps  # both ends are reachable
+
+
+def test_schedule_does_not_depend_on_the_initial_stock_option():
+    cfg = FisheryConfig(fleet_change_prob=1.0, fleet_turnover=1.0)
+    for seed in range(5):
+        drawn, given = FisheryEnv(cfg), FisheryEnv(cfg)
+        _, info_drawn = drawn.reset(seed=seed)
+        _, info_given = given.reset(seed=seed, options={"initial_stock": 0.5})
+        assert info_drawn["fleet_change_step"] is not None
+        assert info_drawn["fleet_change_step"] == info_given["fleet_change_step"]
+        for _ in range(200):
+            drawn.step(HOLD)
+            given.step(HOLD)
+        for x, y in zip(drawn.population_params, given.population_params):
+            np.testing.assert_array_equal(x, y)
+
+
+def test_changes_on_or_off_keep_the_same_population_and_stock():
+    # The "on" config also uses a one-step window, so this pins the rule that every window
+    # costs the same number of draws.
+    off, on = FisheryEnv(FisheryConfig(fleet_change_prob=0.0)), FisheryEnv(ALWAYS)
+    for seed in range(5):
+        _, info_off = off.reset(seed=seed)
+        _, info_on = on.reset(seed=seed)
+        assert info_on["fleet_change_step"] is not None
+        assert info_off["stock"] == info_on["stock"]
+        assert info_off["types"] == info_on["types"]
+        np.testing.assert_array_equal(info_off["a"], info_on["a"])
+        np.testing.assert_array_equal(info_off["b"], info_on["b"])
+
+
+def test_reset_after_a_change_starts_from_the_seeds_fleet():
+    env = FisheryEnv(ALWAYS)
+    _, first = env.reset(seed=3)
+    assert sum(env.step(HOLD)[4]["fleet_changed"] for _ in range(100)) == 1
+    _, again = env.reset(seed=3)
+    a, b = env.population_params
+    np.testing.assert_array_equal(again["a"], first["a"])
+    np.testing.assert_array_equal(a, first["a"])
+    np.testing.assert_array_equal(b, first["b"])
+
+
+def test_observations_match_until_the_change():
+    # Nothing announces the change: the runs look identical until the change step itself.
+    off, on = FisheryEnv(FisheryConfig(fleet_change_prob=0.0)), FisheryEnv(ALWAYS)
+    obs_off, _ = off.reset(seed=0)
+    obs_on, _ = on.reset(seed=0)
+    np.testing.assert_array_equal(obs_off, obs_on)
+    for t in range(51):
+        obs_off, obs_on = off.step(HOLD)[0], on.step(HOLD)[0]
+        if t < 50:
+            np.testing.assert_array_equal(obs_off, obs_on, err_msg=f"step {t}")
+    assert not np.array_equal(obs_off, obs_on)  # step 50's catch comes from the new fleet
+
+
+def test_newcomers_come_from_the_change_population():
+    aggressive_only = PopulationSpec("aggressive_only", (AGGRESSIVE,), (1.0,))
+    env = FisheryEnv(ALWAYS, change_population=aggressive_only)
+    env.reset(seed=0)
+    for _ in range(51):
+        env.step(HOLD)
+    a, b = env.population_params
+    assert np.all((a >= 0.04) & (a <= 0.08)) and np.all((b >= 0.02) & (b <= 0.04))
+    assert env._types == ["aggressive"] * 8
+
+
+def test_random_stream_does_not_depend_on_actions_with_changes():
+    # All schedule draws happen at reset, so the noise stays matched across controllers.
+    cfg = FisheryConfig(
+        noise_sigma=0.01, fleet_change_prob=1.0, fleet_turnover=1.0, fleet_change_window=(50, 51)
+    )
+    env_1, env_2 = FisheryEnv(cfg), FisheryEnv(cfg)
+    env_1.reset(seed=5)
+    env_2.reset(seed=5)
+    low, high = np.array([-1.0], dtype=np.float32), np.array([0.7], dtype=np.float32)
+    changed_1 = sum(env_1.step(low)[4]["fleet_changed"] for _ in range(100))
+    changed_2 = sum(env_2.step(high)[4]["fleet_changed"] for _ in range(100))
+    assert changed_1 == changed_2 == 1
+    assert env_1.np_random.bit_generator.state == env_2.np_random.bit_generator.state

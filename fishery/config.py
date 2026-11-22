@@ -9,6 +9,7 @@ value was chosen. The other values come from report/lit_survey.tex.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 
 
 @dataclass(frozen=True)
@@ -28,9 +29,15 @@ class FisheryConfig:
     benefit: str = "log"  # "log" (spec) or "linear" (the spec's linear-benefit variant)
     max_steps: int = 200  # episodes are truncated here (spec)
     initial_stock_range: tuple[float, float] = (0.2, 1.0)  # S_0 ~ U[0.2 K, K], fractions of K (spec)
+    # One unannounced fleet change per episode at most (docs/design/fleet-changes-and-pilots.md).
+    fleet_change_prob: float = 0.5  # chance that an episode has a change (PLACEHOLDER)
+    fleet_change_window: tuple[int, int] = (50, 150)  # change step drawn from [lo, hi) (PLACEHOLDER)
+    fleet_turnover: float = 0.5  # each harvester's chance of leaving at the change (PLACEHOLDER)
 
     def __post_init__(self):
         low, high = self.initial_stock_range
+        lo, hi = self.fleet_change_window
+        window_is_steps = isinstance(lo, Integral) and isinstance(hi, Integral)
         checks = [
             (self.n_harvesters >= 1, "n_harvesters must be at least 1"),
             (self.carrying_capacity > 0, "carrying_capacity must be positive"),
@@ -44,6 +51,12 @@ class FisheryConfig:
             (self.benefit in ("log", "linear"), "benefit must be 'log' or 'linear'"),
             (self.max_steps >= 1, "max_steps must be at least 1"),
             (0 <= low <= high <= 1, "initial_stock_range must satisfy 0 <= low <= high <= 1 (fractions of K)"),
+            (0 <= self.fleet_change_prob <= 1, "fleet_change_prob must be in [0, 1]"),
+            (0 <= self.fleet_turnover <= 1, "fleet_turnover must be in [0, 1]"),
+            (
+                window_is_steps and 0 <= lo < hi <= self.max_steps,
+                "fleet_change_window must be two integer steps with 0 <= lo < hi <= max_steps",
+            ),
         ]
         for ok, message in checks:
             if not ok:

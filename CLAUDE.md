@@ -54,7 +54,7 @@ Step order (symbols as in the report):
 4. Escapement `X = S − H`; regrowth `S' = X + rX(1 − X/K)`, `0 < r ≤ 1`.
 5. Reward `R = (1/N) Σ log(1 + h_i/h0) − c τ/τ_max − λ·1{S' < S_crit}`, `h0 = K/N`, `S_crit = 0.1K`. Charges are transfers, not welfare losses. A linear-benefit variant is also planned.
 
-Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode, and **hidden from the governor**.
+Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode except for at most one unannounced fleet change (decided 2026-11-22, `docs/design/fleet-changes-and-pilots.md`), and **hidden from the governor**.
 
 Easy-to-break invariants:
 - The 200-step limit is a training cutoff: end episodes with `truncated=True`; nothing — including depletion — sets `terminated=True`. SB3 bootstraps from the final state only on truncation (rationale: Pardo et al. 2018, cited in the report). The time step is not observed.
