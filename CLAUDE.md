@@ -6,11 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two-person RL course project (assignment spec: `course_context.txt`). Practice-type project: train a **governor** that sets a per-unit extraction charge on a simulated fishery shared by heterogeneous, self-interested harvesters, then test whether it generalizes zero-shot to harvester populations unseen in training.
 
-As of 2026-11-17 the repo holds the written plan and the Python environment, but no project code yet. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm**: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
+The simulator lives in `fishery/`, a Gymnasium env scaffolded on 2026-11-21 (design: `docs/design/fishery-env.md`), with its tests in `tests/`. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm**: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
 
 - `report/lit_survey.tex` — **design source of truth** (proposal + literature survey, dated Nov 9). Its Problem Formulation, Baselines, and Experiments sections are the implementation spec. If code must deviate, flag it: the final report has to describe what was actually built.
 - `report/sample.bib` — shared BibTeX database for all report files.
 - `TASKS.md` — who owns each task (Ahad: simulator and controllers; Sean: learning and evaluation), due dates, and handoffs. Check it before starting work, and tick a task's box when it is finished.
+- `docs/design/fishery-env.md` — the environment design: the interface Sean builds against (observation layout, `info` keys, `Fishery-v0`), the placeholder parameters, and who writes what.
 
 ## Setup
 
@@ -19,7 +20,28 @@ Python 3.12 virtualenv; every dependency is pinned in `requirements.txt`.
 - macOS/Linux: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 - Windows: `py -3.12 -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt`
 
+Run the tests with `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`). `pytest.ini` turns NumPy RuntimeWarnings into errors, so a 0/0 in the physics fails loudly. SB3's `check_env` re-raises any `TypeError` from `reset` as "The reset() method must accept a `seed` parameter"; the real cause is the chained exception above it.
+
 Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. Size RecurrentPPO step budgets and seed counts accordingly.
+
+## Claude Code plugins
+
+`.claude/settings.json` turns on the plugins both partners use, all from Anthropic's official marketplace. Committing that file enables them but doesn't download them, so each partner installs them once per clone. Open Claude Code once first, since that registers the official marketplace:
+
+```
+claude plugin install context7@claude-plugins-official --scope project
+claude plugin install superpowers@claude-plugins-official --scope project
+claude plugin install code-review@claude-plugins-official --scope project
+claude plugin install pr-review-toolkit@claude-plugins-official --scope project
+claude plugin install commit-commands@claude-plugins-official --scope project
+```
+
+- `context7`: current Gymnasium, SB3 and sb3-contrib docs. Its MCP server asks for approval on first use. Its index lags the pinned versions (it had Gymnasium 1.2.3 and SB3 2.7.1 on 2026-11-21), so check exact signatures in the installed source under `.venv/lib/python3.12/site-packages/`.
+- `superpowers`: process skills for brainstorming, writing plans, TDD, systematic debugging, and verifying before claiming something works.
+- `code-review`, `pr-review-toolkit`: a first pass before the partner review that every change needs before it lands on `main`.
+- `commit-commands`: `/commit` and `/commit-push-pr`.
+
+Personal choices go in `.claude/settings.local.json`. It is git-ignored and overrides the project file one plugin at a time, so to skip a shared plugin, set its id to `false` there. Coaching mode is optional: Claude scaffolds stubs and you write the logic. To turn it on, run `claude plugin install learning-output-style@claude-plugins-official --scope local`. It already includes explanatory mode, so if that plugin is on, also run `claude plugin disable explanatory-output-style@claude-plugins-official --scope local`.
 
 ## Environment spec (summarized from `lit_survey.tex`)
 
@@ -36,10 +58,16 @@ Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(
 
 Easy-to-break invariants:
 - The 200-step limit is a training cutoff: end episodes with `truncated=True`; nothing — including depletion — sets `terminated=True`. SB3 bootstraps from the final state only on truncation (rationale: Pardo et al. 2018, cited in the report). The time step is not observed.
-- Observations — feedforward: stock/K + last 5 aggregate extractions + last 5 charges. RecurrentPPO: stock/K + most recent extraction + most recent charge (memory must be learned).
+- Observations — feedforward: stock/K + last 5 aggregate catches `H` + last 5 charges. RecurrentPPO: stock/K + most recent catch + most recent charge (memory must be learned).
 - Custom RecurrentPPO evaluation loops must thread the LSTM `state` and `episode_start` flags through `model.predict`.
 
-Not yet fixed by the report (to be set by pilot runs, and the report must say how): `τ_max`, `K`, `r`, `c`, `λ`, `σ`, `(a_i, b_i)` ranges, and mixture proportions. Also ambiguous: the report calls requested `Q` "extraction" and observes "aggregate extraction", but the adaptive baseline uses "observed aggregate harvest" (`H`) — confirm with the user which the governor sees.
+Not yet fixed by the report (to be set by pilot runs, and the report must say how): `τ_max`, `K`, `r`, `c`, `λ`, `σ`, `(a_i, b_i)` ranges, and mixture proportions.
+
+Decided 2026-11-21: the governor observes the actual aggregate catch `H`, not the requested `Q`. This is the only reading of `lit_survey.tex` that fits both the adaptive baseline's "observed aggregate harvest" and the rule that baselines see exactly what the governor sees (lines 753–758). The final report's observation list should say "aggregate catch" to remove the ambiguity.
+
+Two more modeling choices were decided on 2026-11-21 (Ahad, on Claude's recommendation). `docs/design/fishery-env.md` records the reasoning. Claude drafted the report sentences below, which the report's AI-use statement covers. When they go into the report, write `75\%`, `25\%` and `$\tau = 0$` in LaTeX, and update the percentages if the pilot runs change `TRAINING`'s proportions.
+- **Population composition: a random draw.** "We draw each harvester's type independently according to the mixture proportions (75% ordinary and 25% aggressive in training) rather than fixing the number of each type, because this matches how our formulation defines the training distribution, makes the population's composition, and with it total demand, vary between episodes so that the governor has something to infer from its catch history, and turns the zero-shot test into a shift in mixture proportions under which heavily aggressive fisheries are rare, but possible, during training."
+- **History at reset: zeros.** "We fill the observation history with zeros at reset (no catch and no charge yet) rather than with an unregulated pre-history, because a pre-history would reveal the population's total demand at τ = 0 in the very first observation, handing the governor the hidden information it is meant to infer, whereas zeros reveal only how many of the first k steps have passed, which the recurrent governor can also infer because its memory is reset at the start of every episode."
 
 ## Controllers to compare against
 
@@ -59,6 +87,7 @@ All act only through the charge; every non-informed controller gets exactly the 
 
 ## Course rules that affect the code
 
+- **AI tools** (the syllabus's "AI Statement"; the same rules appear under "Appropriate use of AI tools" at https://people.engr.tamu.edu/guni/csce642/policies.html): allowed on the project for code and writing, but every use must be disclosed (tool and purpose) in a code comment, the README, or the report. Not disclosing is what counts as the violation. AI-generated material that informed the work must also be cited in the report like any other source, with an in-text citation and a reference-list entry in `report/sample.bib`. Both partners must be able to explain any part of the submission, possibly one-on-one with the instructor or a TA, and are responsible for every bug, including ones an AI introduced. Report only numbers from runs actually performed, and check that every reference exists and supports its claim. The README needs an AI-assistance section.
 - The report must state how every parameter value was chosen (first try, trial and error, roughly how many trials). Tuning/pilot scripts should save their search space, trial count, and chosen value.
 - All borrowed code needs attribution in the report; when adapting code from SB3/Gymnasium docs or elsewhere, leave a comment naming the source.
 - The course prefers one well-analyzed experiment against a clear baseline over many shallow ones.
@@ -71,4 +100,4 @@ All act only through the charge; every non-informed controller gets exactly the 
 ## Repository quirks
 
 - `README.md` is UTF-16LE with CRLF line endings, so grep and exact-string edits fail on it; rewrite it as UTF-8 before editing. All other text files are UTF-8/ASCII with LF.
-- `.gitignore` covers `.venv/`, Python caches, and LaTeX intermediates. Add training-output directories (TensorBoard logs, SB3 model `.zip`s) to it when the code creates them.
+- `.gitignore` covers `.venv/`, Python caches, LaTeX intermediates, and `.claude/settings.local.json`. Add training-output directories (TensorBoard logs, SB3 model `.zip`s) to it when the code creates them.
