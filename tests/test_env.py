@@ -411,8 +411,10 @@ def test_no_change_without_a_draw_or_a_leaver(cfg):
 
 
 def test_change_step_stays_in_the_window_and_reaches_both_ends():
-    env = FisheryEnv(FisheryConfig(fleet_change_prob=1.0, fleet_turnover=1.0))
-    steps = {env.reset(seed=seed)[1]["fleet_change_step"] for seed in range(3000)}
+    # p < 1 on purpose: the change step's draw must not depend on draw 1 (the yes/no
+    # answer), and at p = 1 every u says yes, so reusing u would go unnoticed.
+    env = FisheryEnv(FisheryConfig(fleet_change_prob=0.5, fleet_turnover=1.0))
+    steps = {env.reset(seed=seed)[1]["fleet_change_step"] for seed in range(3000)} - {None}
     assert steps <= set(range(50, 150))  # never outside [lo, hi)
     assert {50, 149} <= steps  # both ends are reachable
 
@@ -479,6 +481,40 @@ def test_newcomers_come_from_the_change_population():
     a, b = env.population_params
     assert np.all((a >= 0.04) & (a <= 0.08)) and np.all((b >= 0.02) & (b <= 0.04))
     assert env._types == ["aggressive"] * 8
+
+
+def test_newcomers_names_match_their_parameters():
+    # With partial turnover, each newcomer's type name has to come from the same slot as
+    # its (a, b); a mismatch would mislabel every per-type result after the change.
+    cfg = FisheryConfig(fleet_change_prob=1.0, fleet_turnover=0.5, fleet_change_window=(50, 51))
+    ranges = {t.name: (t.a_range, t.b_range) for t in (ORDINARY, AGGRESSIVE)}
+    env = FisheryEnv(cfg)
+    for seed in range(20):
+        env.reset(seed=seed)
+        for _ in range(51):
+            env.step(HOLD)
+        a, b = env.population_params
+        for name, a_i, b_i in zip(env._types, a, b):
+            assert name in ranges, (seed, name)
+            (a_lo, a_hi), (b_lo, b_hi) = ranges[name]
+            assert a_lo <= a_i <= a_hi and b_lo <= b_i <= b_hi, (seed, name, a_i, b_i)
+
+
+def test_episode_without_a_change_does_not_replay_the_last_one():
+    # reset clears the schedule before drawing a new one, so an episode with no change
+    # of its own never inherits the previous episode's change.
+    cfg = FisheryConfig(fleet_change_prob=0.5)
+
+    def change_step(seed):
+        return FisheryEnv(cfg).reset(seed=seed)[1]["fleet_change_step"]
+
+    with_change = next(s for s in range(100) if change_step(s) is not None)
+    without = next(s for s in range(100) if change_step(s) is None)
+    env = FisheryEnv(cfg)
+    env.reset(seed=with_change)
+    _, info = env.reset(seed=without)
+    assert info["fleet_change_step"] is None
+    assert not any(env.step(HOLD)[4]["fleet_changed"] for _ in range(200))
 
 
 def test_random_stream_does_not_depend_on_actions_with_changes():
