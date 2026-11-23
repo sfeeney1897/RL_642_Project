@@ -69,10 +69,10 @@ class InformedEscapement:
         Returns:
             H: array of shape (grid_size,), where H[j] is the catch at self._taus[j].
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        tau = self._taus[:, None]                      # (grid_size, 1)
+        Q = dynamics.requests(a, b, tau).sum(axis=1)   # (grid_size, N) -> (grid_size,)
+        return np.minimum(Q, (1.0 - self._epsilon) * S)
 
     def _choose_charge(self, S: float, a: np.ndarray, b: np.ndarray) -> float:
         """
@@ -86,10 +86,12 @@ class InformedEscapement:
         Returns:
             tau: the chosen charge, a float in [0, tau_max].
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        H = self._catch_on_grid(S, a, b)
+        target = max(0.0, S - self.target_frac * self._K)
+        j = int(np.argmin(np.abs(H - target)))
+        return float(self._taus[j])
+
 
     def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
         """
@@ -110,7 +112,20 @@ class InformedEscapement:
             (action, None): action is np.array([u], dtype=np.float32) with u in [-1, 1],
             and None is the state.
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        S = float(np.asarray(obs).reshape(-1)[0]) * self._K
+
+        if self.frozen:
+            first = episode_start is not None and bool(np.any(episode_start))
+            if first or self._frozen_params is None:
+                a, b = self.env.unwrapped.population_params
+                self._frozen_params = (a, b)
+            else:
+                a, b = self._frozen_params
+        else:
+            a, b = self.env.unwrapped.population_params
+
+        tau = self._choose_charge(S, a, b)
+        tau_max = float(self._taus[-1])
+        u = float(np.clip(2.0 * tau / tau_max - 1.0, -1.0, 1.0))
+        return np.array([u], dtype=np.float32), None
