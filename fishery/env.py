@@ -193,10 +193,31 @@ class FisheryEnv(gym.Env):
                     at those indices, in the same order.
                 self._change_types: list of the newcomers' type names at those indices.
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+
+        rng = self.np_random
+        u = rng.random()
+        p = self.config.fleet_change_prob
+        lo, hi = self.config.fleet_change_window
+        N = self.config.n_harvesters
+        rho = self.config.fleet_turnover
+
+        if self.change_population is None:
+            spec = self.population
+        else:
+            spec = self.change_population
+
+        t_c = lo + int(rng.random() * (hi - lo))
+        leaving = rng.random(N) < rho
+        a, b, types = sample_population(spec, N, rng)
+
+        if u < p and leaving.any():
+            idx = np.flatnonzero(leaving)
+            self._change_step = t_c
+            self._change_indices = idx
+            self._change_a = a[idx]
+            self._change_b = b[idx]
+            self._change_types = [types[i] for i in idx]
+
 
     def _apply_fleet_change(self) -> bool:
         """
@@ -214,10 +235,12 @@ class FisheryEnv(gym.Env):
             True on the step the change happens (after swapping the harvesters), and
             False on every other step.
         """
-        ################################
-        #   YOUR IMPLEMENTATION HERE   #
-        ################################
-        pass
+        
+        if self._t == self._change_step:
+            self.replace_harvesters(self._change_indices, self._change_a, self._change_b, self._change_types)
+            return True
+        else:
+            return False
 
     # --- step -----------------------------------------------------------------------------
 
