@@ -47,7 +47,7 @@ env = gymnasium.make("Fishery-v0", history_len=1)  # equivalent, via the registr
 | Observation | `Box(0, 1, (1 + 2k,), float32)` with `k = history_len`: `[S/K, H[t-1]/K, ..., H[t-k]/K, tau[t-1]/tau_max, ..., tau[t-k]/tau_max]`, most recent first. `k = 5` gives 11 values (PPO); `k = 1` gives 3 values (RecurrentPPO). At reset the history is all zeros, so the first observation is `[S_0/K, 0, ..., 0]`. |
 | Episode end | `truncated=True` after `max_steps` (200) steps. `terminated` is always `False`. |
 | `reset(seed, options)` | `S_0 ~ U[0.2K, K]` unless `options["initial_stock"]` gives `S_0` (same units as K). The population is resampled from the spec on every reset, then the episode's fleet-change schedule is drawn, then `S_0`. A seed therefore gives the same harvesters and schedule whether `S_0` is drawn or set. |
-| Fleet change | At most one per episode, unannounced: with probability `fleet_change_prob`, at a step drawn from `fleet_change_window`, each harvester leaves with probability `fleet_turnover`, and newcomers drawn from `change_population` (default: the episode's own spec) take the leavers' places. Configs that differ only in these settings give the same population and `S_0` for a seed. See `docs/design/fleet-changes-and-pilots.md`. |
+| Fleet change | At most one per episode, unannounced: with probability `fleet_change_prob`, at a step drawn from `fleet_change_window`, each harvester leaves with probability `fleet_turnover`, and newcomers drawn from `change_population` (default: the episode's own spec) take the leavers' places. Configs that differ only in these settings give the same population and `S_0` for a seed. **Off in training** (`fleet_change_prob = 0` since 2026-11-25). Evaluation scenarios turn it on. See `docs/design/fleet-changes-and-pilots.md`. |
 | reset `info` | `stock`, `a`, `b`, `types`, `fleet_change_step` (the change step, or None). These are for analysis only; controllers other than the informed reference must not read them. |
 | step `info` | `stock` (S_t, before harvest), `charge` (tau_t), `requests` (q, shape N), `total_request` (Q), `harvests` (h, shape N), `total_harvest` (H), `escapement` (X), `next_stock` (S_t+1), `benefit`, `intervention_cost`, `depletion_penalty`, `depleted` (S_t+1 < S_crit), `fleet_changed` (True only on the change step) |
 | Privileged access | `env.unwrapped.population_params` returns `(a, b)` for the current fleet, so it reflects a change. Only the informed reference may use it. |
@@ -72,7 +72,7 @@ The reward is `benefit - intervention_cost - depletion_penalty`, using the alrea
 | c | 0.05 | pilots: today's value passed |
 | λ | 1.0 | pilots: today's value passed |
 | σ | 0.0 in training; 0.02 in the noise scenario (`fishery.config.NOISE_SIGMA`) | Claude's call: criterion 7 found no qualifying σ |
-| `fleet_change_prob` | 0.5 | pilots: today's value passed (added 2026-11-22) |
+| `fleet_change_prob` | **0.0** (training) | pilots: the rule kept 0.5, and Claude overrode it after the sweep, because random turnover had no measurable effect (`pilots/results/change_effect.json`; added 2026-11-22) |
 | `fleet_change_window` | [50, 150) | first try, kept by the pilots (added 2026-11-22) |
 | `fleet_turnover` | 0.5 | pilots: today's value passed (added 2026-11-22) |
 

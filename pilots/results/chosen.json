@@ -1,7 +1,7 @@
 {
-  "created": "2026-11-25T18:20:54",
+  "created": "2026-11-25T18:30:33",
   "git": {
-    "commit": "bfd3e4164af5394071a4517f9bc3b30f0d2b33ba",
+    "commit": "36265c816c01862f2e4848b33c71e1d3686f5dfc",
     "dirty": false
   },
   "design": "docs/design/fleet-changes-and-pilots.md (Criteria, Search)",
@@ -9,11 +9,11 @@
   "episodes_per_configuration": 200,
   "seeds": "0-199, the same for every controller and configuration",
   "trials": {
-    "configurations_run": 16,
+    "configurations_run": 17,
     "rows_in_criteria_csv": 22,
     "runs_per_configuration": "25 controller runs of `episodes` episodes each (see summarize)"
   },
-  "runtime_seconds": 236.9,
+  "runtime_seconds": 241.0,
   "search_space": {
     "tau_max": [
       2.0,
@@ -190,7 +190,7 @@
     "training mixture": "75% ordinary, 25% aggressive",
     "fleet_change_window": "[50, 150)"
   },
-  "final_config": {
+  "final_config_by_rule": {
     "n_harvesters": 8,
     "carrying_capacity": 1.0,
     "growth_rate": 0.5,
@@ -213,6 +213,36 @@
     ],
     "fleet_turnover": 0.5
   },
+  "overrides": {
+    "fleet_change_prob": {
+      "value": 0.0,
+      "rule_value": 0.5,
+      "reason": "Claude's call after the sweep (2026-11-25): train on a fixed fleet, as in the proposal. On the same seeds, random turnover left every controller that reads the stock unchanged (informed 8.663 vs 8.663, fleet gap 0.111 vs 0.113, cost of ignoring a change 0.03). A systematic change does matter (aggressive entry: ignoring it costs 0.93), so that is an evaluation scenario instead. Evidence: pilots/results/change_effect.json."
+    }
+  },
+  "final_config": {
+    "n_harvesters": 8,
+    "carrying_capacity": 1.0,
+    "growth_rate": 0.5,
+    "tau_max": 3.0,
+    "epsilon": 0.05,
+    "s_crit_frac": 0.1,
+    "intervention_cost": 0.05,
+    "depletion_penalty": 1.0,
+    "noise_sigma": 0.0,
+    "benefit": "log",
+    "max_steps": 200,
+    "initial_stock_range": [
+      0.2,
+      1.0
+    ],
+    "fleet_change_prob": 0.0,
+    "fleet_change_window": [
+      50,
+      150
+    ],
+    "fleet_turnover": 0.5
+  },
   "confirmation": {
     "passes": true,
     "gates": {
@@ -229,30 +259,30 @@
       "best_constant_tau": 1.875,
       "return_mean_no_charge": -84.23070856976113,
       "return_se_no_charge": 0.12134750197724398,
-      "return_mean_full_charge": -4.178698657797022,
-      "return_se_full_charge": 0.0233168487830349,
-      "return_mean_best_constant": -1.0448612011136484,
-      "return_se_best_constant": 0.10627063811732074,
-      "return_mean_hindsight_constant": 5.597540894014372,
-      "return_se_hindsight_constant": 0.11914184156940857,
-      "return_mean_informed": 8.662789379454992,
-      "return_se_informed": 0.0417677405438176,
-      "return_mean_frozen": 8.648301639907322,
-      "return_se_frozen": 0.04216266811157835,
-      "return_mean_fleet_blind": 8.550194182315671,
-      "return_se_fleet_blind": 0.04473724899415438,
-      "return_mean_informed_shift": 7.774862298005377,
-      "return_se_informed_shift": 0.031581588376227133,
-      "return_mean_fleet_blind_shift": 3.1206208795910286,
-      "return_se_fleet_blind_shift": 1.304423814410906,
-      "adapt_gap": 9.707650580568641,
-      "adapt_gap_se": 0.14192774407358308,
-      "fleet_gap": 0.1125951971393206,
-      "fleet_gap_se": 0.009392908460775036,
-      "fleet_gap_shift": 4.654241418414349,
-      "fleet_gap_shift_se": 1.291188969543441,
-      "informed_benefit": 9.598201213913798,
-      "informed_cost": 0.9354118344588058,
+      "return_mean_full_charge": -4.1760773822041735,
+      "return_se_full_charge": 0.02498515660176088,
+      "return_mean_best_constant": -1.04486468357104,
+      "return_se_best_constant": 0.11024961201942997,
+      "return_mean_hindsight_constant": 6.104008577653517,
+      "return_se_hindsight_constant": 0.11324666811397754,
+      "return_mean_informed": 8.66253606753892,
+      "return_se_informed": 0.04262258145936932,
+      "return_mean_frozen": 8.66253606753892,
+      "return_se_frozen": 0.04262258145936932,
+      "return_mean_fleet_blind": 8.551305474712741,
+      "return_se_fleet_blind": 0.04583273273723667,
+      "return_mean_informed_shift": 7.773439121486497,
+      "return_se_informed_shift": 0.03209993348349182,
+      "return_mean_fleet_blind_shift": 3.2409287532328492,
+      "return_se_fleet_blind_shift": 1.300309063332194,
+      "adapt_gap": 9.70740075110996,
+      "adapt_gap_se": 0.14647775793365922,
+      "fleet_gap": 0.11123059282617781,
+      "fleet_gap_se": 0.009921722115712302,
+      "fleet_gap_shift": 4.532510368253647,
+      "fleet_gap_shift_se": 1.2867447569616242,
+      "informed_benefit": 9.594830592347849,
+      "informed_cost": 0.9322945248089296,
       "depletion_no_charge": 1.0,
       "recovery_full_charge": 1.0,
       "recovery_aggressive_heavy": 1.0,
@@ -260,15 +290,15 @@
       "depletion_informed": 0.0,
       "depletion_fleet_blind": 0.0,
       "depletion_informed_shift": 0.0,
-      "depletion_fleet_blind_shift": 0.05,
-      "change_episodes": 90,
+      "depletion_fleet_blind_shift": 0.045,
+      "change_episodes": 0,
       "jump_skipped": 0,
-      "jump_share": 0.23333333333333334,
-      "frozen_gap": 0.032194976772600886,
-      "frozen_gap_se": 0.006080073980156453,
+      "jump_share": null,
+      "frozen_gap": null,
+      "frozen_gap_se": null,
       "movement_early": 0.05793552605386235,
-      "movement_late": 0.007888333655816194,
-      "settled_spread": 0.26290250516649766
+      "movement_late": 0.007388333273353056,
+      "settled_spread": 0.2625513803005603
     }
   }
 }

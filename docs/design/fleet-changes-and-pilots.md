@@ -212,49 +212,81 @@ If it doesn't beat the best constant charge, repeat at 1,000,000 steps before ch
 
 ### Results (2026-11-25)
 
-`python -m pilots.run_pilots --episodes 200` ran 16 configurations in 166 s on 8 cores, at commit `1d54224`. The numbers here come from that run (`pilots/results/chosen.json`, `criteria.csv` and `sweep.csv`), except for the r = 0.3 check, which comes from `python -m pilots.gap_tails --episodes 400` (`gap_tails.json`).
+The final run, `python -m pilots.run_pilots --episodes 200`, ran 17 configurations in 241 s on 8 cores, at the clean commit `36265c8`. It used the fixed informed reference (see "Fixes from the PR #3 review") and the override below. The numbers here come from that run (`pilots/results/chosen.json`, `criteria.csv` and `sweep.csv`), except where another file is named. Earlier runs that evening made the same decisions.
 
 | Parameter | Tried | Chosen | Why |
 |---|---|---|---|
-| τ_max | 2, 3, 4 | **3** | 2 fails criterion 5: only 77.5% of `AGGRESSIVE_HEAVY` episodes recover at full charge. 3 and 4 both pass every gate. 3 has the slightly larger fleet gap (0.112 vs 0.106, within one SE) and is the smaller change. |
+| τ_max | 2, 3, 4 | **3** | 2 fails criterion 5: only 77.5% of `AGGRESSIVE_HEAVY` episodes recover at full charge. 3 and 4 both pass every gate. 3 has the slightly larger fleet gap (0.113 vs 0.106, within one SE) and is the smaller change. |
 | c | 0.01, 0.025, 0.05, 0.1 | 0.05 | today's value passes every gate |
 | λ | 0.5, 1, 2 | 1 | today's value passes every gate |
 | r | 0.3, 0.5, 0.8 | 0.5 | today's value passes every gate (for r = 0.3, see below) |
-| `fleet_turnover` | 0.25, 0.5, 0.75 | 0.5 | today's value passes every gate |
-| `fleet_change_prob` | 0.5, 1 | 0.5 | today's value passes every gate |
-| σ (noise scenario only) | 0, 0.005, 0.01, 0.02 | 0.02 | Claude's call: criterion 7 found no value (see below) |
+| `fleet_turnover` | 0.25, 0.5, 0.75 | 0.5 | today's value passes every gate (it applies only when changes are on) |
+| `fleet_change_prob` | 0.5, 1 | **0**, overridden | The rule kept today's 0.5. Claude overrode it after the sweep (see "Decision after the pilots"). |
+| σ (noise scenario only) | 0, 0.005, 0.01, 0.02 | 0.02 | Criterion 7 found no value, so the fallback rule picked it (see below). |
 
 Kept as first tries, because no criterion failed: K = 1, the (a, b) ranges, the 75/25 mixture and the change window [50, 150).
 
-The confirmation run of the chosen values (200 episodes, seeds 0–199) passes every gate:
+The confirmation run uses the values actually used (with no fleet changes) on 200 episodes, seeds 0–199, and passes every gate:
 
 | Controller | Discounted return |
 |---|---|
 | Informed reference | 8.66 ± 0.04 |
 | Fleet-blind rule | 8.55 |
-| Hindsight constant (the best grid charge for each episode) | 5.60 |
+| Hindsight constant (the best grid charge for each episode) | 6.10 |
 | Best constant charge (τ = 1.875) | −1.04 ± 0.11 |
 | No charge | −84.2 |
 
-- **Room to adapt (2a):** informed − best constant = 9.71 ± 0.14.
-- **Room to infer (2b):** informed − fleet-blind = 0.112 ± 0.009 on `TRAINING`, and 4.65 ± 1.29 on `AGGRESSIVE_HEAVY` (7.77 vs 3.12). On the shift, the fleet-blind rule depletes the stock in 5% of episodes, and the informed reference in none.
+- **Room to adapt (2a):** informed − best constant = 9.71 ± 0.15.
+- **Room to infer (2b):** informed − fleet-blind = 0.111 ± 0.010 on `TRAINING`, and 4.53 ± 1.29 on `AGGRESSIVE_HEAVY` (7.77 vs 3.24). On the shift, the fleet-blind rule depletes the stock in 4.5% of episodes, and the informed reference in none.
 - **Validation (1 and 5):** with no charge, 100% of episodes deplete. At full charge, 100% recover from 0.2K, on both mixes.
-- **Fishing beats regulating (3):** the informed reference's benefit is 9.60, and its cost 0.94.
-- **Reported (4):** in the 90 change episodes, the informed reference's charge jumps by at least 0.3 in 23% of them. Ignoring the change costs 0.031 ± 0.006.
-- **Learnability (6), from `python -m pilots.ppo_check --timesteps 300000 --seeds 0 1` (`ppo_check.json`):** PPO with default settings passes.
-  - On held-out seeds 10,000–10,099, it scores 8.78 ± 0.06 (seed 0) and 8.81 ± 0.07 (seed 1). The informed reference scores 8.89 ± 0.06 and the best constant charge −1.57 ± 0.14, so PPO beats the constant by 10.4 ± 0.2.
-  - Its charge jumps after 28% of fleet changes, the same share as the informed reference.
-  - Each seed trained in about 2 minutes (2,600–2,800 steps/s). Getting within 0.1 of the informed reference that fast fits the pre-check: on the training mix, a stock rule is nearly enough.
+- **Fishing beats regulating (3):** the informed reference's benefit is 9.59, and its cost 0.93.
+- **Reported (4):** training has no fleet changes now, so there's no jump share to report. With random turnover at p = 0.5, the jump share was 23%, and ignoring a change cost 0.032 (`change_effect.json`).
+- **Learnability (6):** PPO_RESULT_PLACEHOLDER
 
 Two calls beyond the rule (Claude's, since Ahad deferred them):
 - **r stays at 0.5, as the rule says, after a check.**
-  - In the sweep, the fleet gap at r = 0.3 was 1.77 ± 0.80, 15 times its value at r = 0.5, which looked like more room to infer.
-  - The 400-episode check shows a tail effect. The median gap is 0.026 at r = 0.3 (0.072 at r = 0.5), and the mean comes from the 1.8% of episodes in which the fleet-blind rule collapses the stock.
+  - In the sweep (stage 2, at p = 0.5), the fleet gap at r = 0.3 was 1.77 ± 0.80, 15 times its value at r = 0.5, which looked like more room to infer.
+  - `python -m pilots.gap_tails --episodes 400` (`gap_tails.json`, at the values used) shows a tail effect. The mean gap is 1.22 ± 0.47 at r = 0.3, but the median is 0.022, smaller than the 0.070 at r = 0.5. The mean comes from the 1.5% of episodes in which the fleet-blind rule collapses the stock.
   - A learner would see that signal in about 2% of episodes, so r = 0.3 gives a noisier learning problem, not a better one.
-- **σ = 0.02 for the noise scenario.**
+- **σ = 0.02 for the noise scenario, by a fallback rule added after the sweep.**
   - Criterion 7 found no qualifying σ. Noise up to 0.02 didn't lower the best constant charge's return; it went from −1.04 at σ = 0 to −0.84 at 0.02.
   - The reason: the zero floor on requests turns symmetric noise into extra expected catch near a harvester's shut-off charge.
-  - 0.02 is the largest value tried. Criterion 2 still holds there, and noise lowers the informed reference's return by 0.22. Training keeps σ = 0.
+  - The fallback (`pilots.criteria.fallback_sigma`) takes the largest σ tried at which criterion 2 still holds. That's 0.02, which lowers the informed reference's return by 0.22. The report must say that this rule came after the sweep. Training keeps σ = 0.
+
+### Decision after the pilots: train on a fixed fleet (2026-11-25)
+
+Ahad asked whether the fleet change of Nov 22 had the effect it was meant to have. `python -m pilots.change_effect --episodes 200` (`change_effect.json`) answers it on the same seeds, at the values used:
+
+| `fleet_change_prob` | 0 | 0.5 | 1 |
+|---|---|---|---|
+| Informed reference | 8.663 | 8.663 | 8.683 |
+| Fleet-blind rule | 8.551 | 8.550 | 8.571 |
+| Fleet gap (knowing the fleet is worth) | 0.111 | 0.113 | 0.113 |
+| Late charge movement, mean \|Δτ\| per step | 0.007 | 0.008 | 0.008 |
+| Cost of ignoring a change (informed − frozen) | – | 0.032 | 0.033 |
+| Hindsight constant | 6.10 | 5.60 | 5.29 |
+
+None of the three intended effects appeared:
+- **The charge still goes flat.** Late charge movement goes from 0.007 to 0.008 per step.
+- **Nothing forces a governor to notice the change.** Ignoring it costs 0.03.
+- **The hidden fleet doesn't matter more.** The fleet gap stays at 0.11.
+
+The only effect is on a single charge per episode, even one chosen with hindsight, which gets worse (6.10 down to 5.60). That doesn't touch any controller that reads the stock.
+
+The reason is that random turnover draws the newcomers from the same mix as the harvesters who leave. Total demand barely changes on average, and stock feedback corrects whatever mismatch is left.
+
+A systematic change is different. In **aggressive entry**, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive. There, ignoring the change costs 0.93 ± 0.30, about 30 times as much, and the fleet-blind rule falls 0.31 ± 0.11 behind the informed reference.
+
+So training goes back to the proposal's fixed fleet within an episode (`fleet_change_prob = 0`). The sweep records this as an override (`OVERRIDES` in `pilots/run_pilots.py`, and `overrides` in `chosen.json`), next to the rule's value of 0.5. The confirmation and σ runs use the overridden config. Aggressive entry becomes an evaluation scenario: the proposal's stretch goal, now with evidence that it tests adaptation. For the report, this is a finding rather than a deviation: random turnover in training didn't change anything for controllers that read the stock.
+
+### Fixes from the PR #3 review (2026-11-25)
+
+- **The informed reference was one step behind every fleet change.** It read `population_params` before `step()` swapped the harvesters, so on step t_c it set the charge for the fleet that was leaving. It now reads `FisheryEnv.fleet_for_next_step`, which includes a change that's due. The frozen reference also recaptures its fleet at step 0, so a loop that never passes `episode_start` doesn't keep an old fleet.
+- **Short episodes were rejected.** The change window has to fit in the episode only when changes are on, so `FisheryConfig(max_steps=100, fleet_change_prob=0)` is valid.
+- **Smaller fixes:**
+  - `change_jump` windows that don't fit are skipped and counted (`jump_skipped`);
+  - the σ that's used is recorded in `chosen.json`;
+  - the sweep records its git state before writing its outputs.
 
 ## Who writes what
 

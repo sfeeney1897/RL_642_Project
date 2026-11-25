@@ -61,7 +61,7 @@ Step order (symbols as in the report):
 4. Escapement `X = S − H`; regrowth `S' = X + rX(1 − X/K)`, `0 < r ≤ 1`.
 5. Reward `R = (1/N) Σ log(1 + h_i/h0) − c τ/τ_max − λ·1{S' < S_crit}`, `h0 = K/N`, `S_crit = 0.1K`. Charges are transfers, not welfare losses. A linear-benefit variant is also planned.
 
-Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode except for at most one unannounced fleet change (decided 2026-11-22, `docs/design/fleet-changes-and-pilots.md`), and **hidden from the governor**.
+Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode in training, and **hidden from the governor**. The env supports at most one unannounced fleet change per episode (`docs/design/fleet-changes-and-pilots.md`). Training used it from Nov 22 to 25, when the pilots showed random turnover had no effect, so now only evaluation scenarios turn it on.
 
 Easy-to-break invariants:
 - The 200-step limit is a training cutoff: end episodes with `truncated=True`; nothing — including depletion — sets `terminated=True`. SB3 bootstraps from the final state only on truncation (rationale: Pardo et al. 2018, cited in the report). The time step is not observed.
@@ -70,12 +70,13 @@ Easy-to-break invariants:
 
 The pilot runs set the open parameters on 2026-11-25. `pilots/results/chosen.json` gives each value's reason, and the design doc's "Results" section summarizes them. The report must say how each was chosen.
 - **Chosen by the sweep:** τ_max = 3. At 2, only 77.5% of `AGGRESSIVE_HEAVY` episodes recovered at full charge.
-- **Kept because today's value passed every gate:** r = 0.5, c = 0.05, λ = 1, `fleet_change_prob` = 0.5 and `fleet_turnover` = 0.5.
+- **Kept because today's value passed every gate:** r = 0.5, c = 0.05, λ = 1, and `fleet_turnover` = 0.5 (used only when changes are on).
+- **Overridden after the sweep (Claude's call, recorded in `chosen.json` under `overrides`):** `fleet_change_prob` = 0, so training has no fleet changes. The rule had kept 0.5. The evidence is `pilots/results/change_effect.json`.
 - **Noise:** σ = 0.02 in the noise scenario only (`NOISE_SIGMA`, Claude's call, because criterion 7 found no value). Training uses 0.
 - **Kept as first tries:** K = 1, the `(a_i, b_i)` ranges, the 75/25 mixture and the change window [50, 150).
 - **What the pilots found** (the report should frame the main result around it):
   - In-distribution, a stock-only rule (`FleetBlindEscapement`) gets within 0.11 of the informed reference (8.55 vs 8.66), so we expect learned governors to roughly match the stock-dependent baseline on the training mix.
-  - Knowing the fleet pays mainly under the zero-shot shift: 4.65 ± 1.29 on `AGGRESSIVE_HEAVY`.
+  - Knowing the fleet pays mainly under the zero-shot shift: 4.53 ± 1.29 on `AGGRESSIVE_HEAVY`, and 0.31 ± 0.11 under aggressive entry (`pilots/results/change_effect.json`).
   - The pilot criteria were revised after a pre-check and before the sweep (criterion 4 became report-only, and 2b was added). The report must say so.
 
 Decided 2026-11-21: the governor observes the actual aggregate catch `H`, not the requested `Q`. This is the only reading of `lit_survey.tex` that fits both the adaptive baseline's "observed aggregate harvest" and the rule that baselines see exactly what the governor sees (lines 753–758). The final report's observation list should say "aggregate catch" to remove the ambiguity.
@@ -103,7 +104,8 @@ All act only through the charge; every non-informed controller gets exactly the 
 - Conditions (vary one factor at a time where possible): in-distribution populations; more aggressive/less responsive mixes (zero-shot); healthy vs. depleted `S_0`; noisy responses, matched across controllers.
 - Metrics: discounted return (longer rollouts to catch delayed depletion); depletion rate (episodes with any `S < S_crit`); cumulative intervention cost; recovery time (first step with `S ≥ K/2` held for 10 consecutive steps — report non-recoveries, don't drop them); Gini of cumulative harvest alongside total harvest (zero-harvest episodes reported separately).
 - Compare to references with return *differences*, not percentages, when reference returns are near zero or negative. Flag population settings where recovery is infeasible; don't discard them.
-- The former stretch goal, an unannounced mid-episode population change, is now part of training (decided 2026-11-22). The report must mark this as a change from the literature survey and give the pilot evidence for it: with a fixed fleet, the right charge goes flat within about 20 steps. It should also find, check and cite a source on fleet turnover or "effort creep" in real fisheries.
+- The stretch goal, an unannounced mid-episode population change, is an evaluation scenario: **aggressive entry**. At step 100, each harvester leaves with probability 0.5, and every newcomer is aggressive. Training has no changes. From Nov 22 to 25, training had random turnover. The pilots showed it changed nothing for controllers that read the stock: ignoring a change cost 0.03, against 0.93 for aggressive entry. The report can tell this as a finding.
+- The report should find, check and cite a source on fleet entry or "effort creep" in real fisheries, to motivate the aggressive-entry scenario.
 
 ## Course rules that affect the code
 
