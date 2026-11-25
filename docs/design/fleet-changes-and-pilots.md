@@ -1,6 +1,6 @@
 # Design: fleet changes and the pilot runs
 
-Status: a draft for Ahad's review, written by Claude Code on 2026-11-22 from that day's conversation. It builds on `docs/design/fishery-env.md`.
+Status: approved by Ahad on 2026-11-22. Written by Claude Code from that day's conversation; it builds on `docs/design/fishery-env.md`. Revised by Claude on 2026-11-25, after a pre-check and before any sweep ran: the controllers, the criteria, the search and who writes what. Ahad deferred these calls to Claude. See "Pre-check (2026-11-25)".
 
 ## Intent
 
@@ -111,6 +111,7 @@ It goes in `fishery/controllers.py`, where Tuesday's baselines will also live.
 - **The hindsight constant:** for each episode, the best grid constant for that episode.
 - **The informed reference.**
 - **The frozen reference:** the informed reference using the fleet it saw at reset, never updated. In change episodes, its gap to the informed reference shows what ignoring a change costs.
+- **The fleet-blind rule** (added 2026-11-25): the informed reference's escapement rule, but with the training mix's average fleet in place of the episode's fleet. Each type sits at the midpoint of its ranges and is weighted by its expected count (6 ordinary and 2 aggressive for `TRAINING`). It reads only S, so it's a stock-dependent rule that needs no tuning. Its gap to the informed reference is what knowing the hidden fleet is worth.
 
 ### Metrics
 
@@ -124,24 +125,58 @@ Each is computed per configuration, over a fixed set of seeds:
   - the mean |Δτ| over steps 0–19, and over the rest of the episode;
   - the spread of its settled charge (at step 199) across episodes;
   - in change episodes, the jump |mean τ over [t_c + 30, t_c + 50) − mean τ over [t_c − 20, t_c)|.
+- **The fleet gap** (added 2026-11-25): the informed reference's return minus the fleet-blind rule's, paired over the same seeds. It's measured on `TRAINING` and on `AGGRESSIVE_HEAVY`, both with changes.
 
 ### Criteria
 
-These are Claude's proposal. The thresholds can change, but they're fixed before the final sweep. "Beats" means the mean difference is more than two standard errors.
+These are Claude's proposal. They were revised on 2026-11-25, after the pre-check below and before any sweep ran, and they stay fixed from now on. "Beats" means the mean paired difference over the same seeds is more than two standard errors.
 
-| # | Criterion | Measured on | Today |
+| # | Criterion | Measured on | Pre-check at today's values |
 |---|---|---|---|
-| 1 | With no charge, ≥ 95% of episodes deplete; at full charge, ≥ 95% recover from 0.2K | `TRAINING`, fixed fleet | 100% and 98% |
-| 2 | Room to learn: the informed reference beats the best constant charge by ≥ 5 | `TRAINING`, with changes | 9.6 (fixed fleet) |
+| 1 | With no charge, ≥ 95% of episodes deplete; at full charge, ≥ 95% recover from 0.2K | `TRAINING`, fixed fleet | 100% and 98% (Nov 22) |
+| 2a | Room to adapt: the informed reference beats the best constant charge by ≥ 5 | `TRAINING`, with changes | 10.4 |
+| 2b | Room to infer: the informed reference beats the fleet-blind rule, both in-distribution and on the shift | `TRAINING` and `AGGRESSIVE_HEAVY`, with changes | 0.12 ± 0.01 and 2.08 ± 0.74 |
 | 3 | Fishing is worth more than regulating: the informed reference's benefit exceeds its intervention cost | `TRAINING`, with changes | to measure |
-| 4 | Changes are noticeable: the informed reference's charge jumps by ≥ 0.1 τ_max in ≥ 50% of change episodes, and ignoring the change costs ≥ 1 on average | `TRAINING`, with changes | to measure |
-| 5 | The zero-shot shift is feasible: at full charge, ≥ 80% of `AGGRESSIVE_HEAVY` episodes recover from 0.2K | `AGGRESSIVE_HEAVY` | 78% |
-| 6 | A default PPO learns: it beats the best constant charge on held-out seeds, and its charge jumps after changes, measured as in criterion 4 | `TRAINING`, with changes | to measure |
+| 4 | Reported, not pass/fail: the share of change episodes where the informed reference's charge jumps by ≥ 0.1 τ_max, and what ignoring the change costs (the informed − frozen gap) | `TRAINING`, with changes | 39%; 0.033 ± 0.006 |
+| 5 | The zero-shot shift is feasible: at full charge, ≥ 80% of `AGGRESSIVE_HEAVY` episodes recover from 0.2K | `AGGRESSIVE_HEAVY`, fixed fleet | 78% (Nov 22) |
+| 6 | A default PPO learns: it beats the best constant charge on held-out seeds. Its jump share is reported as in criterion 4. | `TRAINING`, with changes | after the freeze |
 | 7 | Noise matters but doesn't swamp the problem: σ is the smallest value tried that lowers the best constant charge's return by ≥ 1, as long as criterion 2 still holds at that σ | `TRAINING`, with changes | to measure |
+
+### Pre-check (2026-11-25)
+
+Before writing the criteria code, Claude ran a quick check at today's values. It used 200 episodes (seeds 0–199) and scratch scripts, and none of it is saved as a pilot result. The official numbers come from the sweep.
+
+| Discounted return | `TRAINING`, with changes | `AGGRESSIVE_HEAVY`, with changes |
+|---|---|---|
+| Informed reference | 8.20 ± 0.05 | 4.19 ± 1.08 |
+| Fleet-blind rule | 8.07 ± 0.06 | 2.11 ± 1.30 |
+| Best constant charge (τ = 1.75, the best on `TRAINING`) | −2.16 ± 0.39 | −9.61 ± 1.97 |
+| Informed − fleet-blind, paired | 0.12 ± 0.01 | 2.08 ± 0.74 |
+
+What it showed:
+- **The old criterion 4 couldn't pass.** Ignoring a change cost 0.033 ± 0.006, against a threshold of 1, and the jump share was 39%, against 50%.
+  - It also failed at p = 1 and ρ = 0.75 (0.044, 42%), and at τ_max = 4 (0.041, 18%).
+  - r = 0.3 reached a 55% jump share, but its gap of 0.31 came from one depleted episode.
+- **The reason: stock feedback.** The frozen and fleet-blind rules still read S at every step, so a wrong guess about the fleet only shifts the escapement a little, and the next step corrects it. Near X* = K/2 the growth curve is flat (its slope is zero at the peak), so a small escapement error costs very little.
+- **The old criterion 2 measured the wrong thing.** It compared the informed reference with the best constant, which credits stock feedback, not inference of the hidden fleet. Criterion 2b now measures the inference directly.
+- **The shift is different.** On `AGGRESSIVE_HEAVY`, the average-fleet guess is always wrong in the same direction, and knowing the fleet pays about 2.
+
+For the report: on the training mix, a stock-dependent rule should come close to the informed reference. A learned governor's advantage over that baseline is therefore expected mainly under the zero-shot shift.
 
 ### Search
 
-One factor is varied at a time around today's values, with 200 episodes per point (seeds 0–199):
+One factor is varied at a time, with 200 episodes per point (seeds 0–199). It runs in three stages (revised 2026-11-25):
+
+1. **τ_max first,** with everything else at today's values. τ_max decides whether the stock can recover at all (criteria 1 and 5), and criterion 5 fails at today's τ_max = 2 (78%). A search centered on a failing value would fail for every other factor too.
+2. **The other factors,** one at a time, around the chosen τ_max.
+3. **A confirmation run** of all the chosen values together, then **σ**, at those values.
+
+The rule for each factor:
+- A value must pass criteria 1, 2a, 2b, 3 and 5.
+- If several values pass, today's value wins, to keep changes to a minimum.
+- If today's value fails, the passing value with the largest in-distribution fleet gap wins: the most room to learn something a stock rule can't.
+
+`pilots/run_pilots.py` applies this rule mechanically and writes the result to `chosen.json`.
 
 | Parameter | Values tried | Today |
 |---|---|---|
@@ -155,7 +190,7 @@ One factor is varied at a time around today's values, with 200 episodes per poin
 
 Some values are kept as first tries, and reported that way, unless a criterion fails: K = 1, the (a, b) ranges, the 75/25 mixture, and the change window [50, 150).
 
-That's about 20 configurations, and the scripted sweep takes minutes. The final values are picked by the criteria. If several values pass, today's value wins, to keep changes to a minimum. After that, the value with more room to learn wins.
+That's about 20 configurations, and the scripted sweep takes minutes.
 
 ### The learnability check
 
@@ -188,9 +223,14 @@ Claude also reviews each task with break-it checks.
 
 Ahad:
 - drawing and applying the fleet change;
-- the informed reference;
-- the pilot metrics and the criteria checks, plus the assertions in small tests for the metric functions;
-- running the sweep and the PPO check, and choosing the values.
+- the informed reference.
+
+Revised 2026-11-25: Ahad now defers to Claude's judgment on the split, so Claude also writes the following, and Ahad reviews it:
+- the pilot metrics, the criteria and the harness;
+- the fleet-blind rule;
+- running the sweep and the PPO check, and choosing the values by the rule above.
+
+The harness reuses Sean's `evaluation/` package (the episode loop, the discounted return, depletion and recovery), so the pilots and the final evaluation compute each metric the same way.
 
 ## Schedule
 
