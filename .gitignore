@@ -21,3 +21,6 @@ __pycache__/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Training outputs (TensorBoard logs, checkpoints, model .zips)
+runs/

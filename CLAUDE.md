@@ -22,7 +22,9 @@ Python 3.12 virtualenv; every dependency is pinned in `requirements.txt`.
 
 Run the tests with `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`). `pytest.ini` turns NumPy RuntimeWarnings into errors, so a 0/0 in the physics fails loudly. SB3's `check_env` re-raises any `TypeError` from `reset` as "The reset() method must accept a `seed` parameter"; the real cause is the chained exception above it.
 
-Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. Size RecurrentPPO step budgets and seed counts accordingly.
+Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. On Sean's Windows PC (12 cores, 2026-11-24): PPO ≈ 1,300 steps/s, RecurrentPPO ≈ 100–130 steps/s, and 4 parallel envs didn't speed RecurrentPPO up. Size RecurrentPPO step budgets and seed counts accordingly.
+
+Train with `python -m training.train --algo {ppo,recurrent_ppo} --seed S --timesteps N` (options: `--set key=value` for RL hyperparameters, `--env key=value` for `FisheryConfig` overrides, `--torch-threads 1` when running seeds as parallel processes). Each run writes `runs/<algo>/<run_name>/` with `run_config.json`, TensorBoard logs, checkpoints, `model.zip` and `timing.json`. Evaluate with `evaluation.evaluate(env, model, evaluation.held_out_seeds(n))`, using `training.train.load_run` and `make_env_for_run` to rebuild a run's model and env. Held-out evaluation seeds start at 100,000. Sean also uses a conda env (`conda activate fishery`) instead of `.venv`.
 
 ## Claude Code plugins
 
