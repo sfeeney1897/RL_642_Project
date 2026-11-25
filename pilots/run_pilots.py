@@ -342,7 +342,11 @@ def _json_value(x):
     return x
 
 
-def write_outputs(result: dict, out: Path, episodes: int, seconds: float) -> None:
+def write_outputs(result: dict, out: Path, episodes: int, seconds: float, git: dict | None = None) -> None:
+    """git: the repo state from before the run. main() records it before the sweep,
+    because writing these files changes tracked files and would make any later check
+    read as dirty."""
+    git = _git() if git is None else git
     out.mkdir(parents=True, exist_ok=True)
     rows = result["rows"]
 
@@ -372,7 +376,7 @@ def write_outputs(result: dict, out: Path, episodes: int, seconds: float) -> Non
 
     chosen = {
         "created": datetime.now().isoformat(timespec="seconds"),
-        "git": _git(),
+        "git": git,
         "design": "docs/design/fleet-changes-and-pilots.md (Criteria, Search)",
         "command": f"python -m pilots.run_pilots --episodes {episodes}",
         "episodes_per_configuration": episodes,
@@ -420,10 +424,11 @@ def main(argv: list[str] | None = None) -> dict:
     args = parser.parse_args(argv)
     if args.episodes < 2:
         parser.error("--episodes must be at least 2, so standard errors exist")
+    git = _git()  # before any output is written
     start = time.perf_counter()
     result = sweep(args.episodes, workers=args.workers, log=lambda msg: print(msg, flush=True))
     seconds = time.perf_counter() - start
-    write_outputs(result, args.out, args.episodes, seconds)
+    write_outputs(result, args.out, args.episodes, seconds, git=git)
     print(f"wrote {args.out}/criteria.csv, sweep.csv and chosen.json ({seconds:.0f} s)")
     return result
 
