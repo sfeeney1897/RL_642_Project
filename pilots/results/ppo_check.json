@@ -1,0 +1,74 @@
+{
+  "created": "2026-11-25T18:03:16",
+  "command": "python -m pilots.ppo_check --timesteps 300000 --seeds 0 1",
+  "algorithm": "SB3 PPO, MlpPolicy, default hyperparameters plus gamma = 0.99, history_len = 5",
+  "hparams_overrides": {},
+  "timesteps": 300000,
+  "train_seeds": [
+    0,
+    1
+  ],
+  "eval_seeds": "10000-10099 (100 episodes, deterministic)",
+  "config": {
+    "n_harvesters": 8,
+    "carrying_capacity": 1.0,
+    "growth_rate": 0.5,
+    "tau_max": 3.0,
+    "epsilon": 0.05,
+    "s_crit_frac": 0.1,
+    "intervention_cost": 0.05,
+    "depletion_penalty": 1.0,
+    "noise_sigma": 0.0,
+    "benefit": "log",
+    "max_steps": 200,
+    "initial_stock_range": [
+      0.2,
+      1.0
+    ],
+    "fleet_change_prob": 0.5,
+    "fleet_change_window": [
+      50,
+      150
+    ],
+    "fleet_turnover": 0.5
+  },
+  "best_constant_tau": 1.875,
+  "best_constant": {
+    "return_mean": -1.5748091100761468,
+    "return_se": 0.14196996882368654
+  },
+  "informed": {
+    "return_mean": 8.887636236788405,
+    "return_se": 0.058923671722059,
+    "jump_share": 0.2830188679245283
+  },
+  "ppo": [
+    {
+      "seed": 0,
+      "run_dir": "runs/pilot_ppo_check/ppo/seed0_300000_20261125-175925",
+      "return_mean": 8.777678325526603,
+      "return_se": 0.06382655392455637,
+      "minus_best_constant": 10.35248743560275,
+      "minus_best_constant_se": 0.19727677095989932,
+      "beats_best_constant": true,
+      "jump_share": 0.2830188679245283,
+      "depletion": 0.0,
+      "wall_clock_seconds": 109.13435633400059,
+      "env_steps_per_second": 2758.581349750506
+    },
+    {
+      "seed": 1,
+      "run_dir": "runs/pilot_ppo_check/ppo/seed1_300000_20261125-180118",
+      "return_mean": 8.807844874357635,
+      "return_se": 0.06513381420330148,
+      "minus_best_constant": 10.382653984433782,
+      "minus_best_constant_se": 0.19874029943730234,
+      "beats_best_constant": true,
+      "jump_share": 0.2830188679245283,
+      "depletion": 0.0,
+      "wall_clock_seconds": 115.02880758399988,
+      "env_steps_per_second": 2617.222644685364
+    }
+  ],
+  "criterion_6_passes": true
+}
