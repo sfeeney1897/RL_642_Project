@@ -123,3 +123,19 @@ def pick_sigma(candidates: Sequence[tuple[float, dict]]) -> Choice:
         tuple(s for s, _ in qualifying),
         True,
     )
+
+
+def fallback_sigma(candidates: Sequence[tuple[float, dict]]) -> Choice:
+    """Used only when pick_sigma finds nothing: the largest sigma tried at which every part
+    of criterion 2 still holds, which is the most noise that doesn't swamp the problem.
+
+    Added on 2026-11-25, after the sweep showed that no sigma tried lowers the best
+    constant's return. The report must say this rule came after the sweep. The Choice has
+    value None if criterion 2 fails at every sigma > 0.
+    """
+    holding = tuple(
+        sigma for sigma, s in sorted(candidates) if sigma > 0 and all(evaluate(s)[k] for k in CRITERION_2)
+    )
+    if not holding:
+        return Choice(None, "criterion 2 fails at every sigma > 0 tried", (), False)
+    return Choice(holding[-1], "fallback: the largest sigma tried at which criterion 2 still holds", holding, True)

@@ -147,3 +147,34 @@ def test_the_search_centers_stage_2_on_stage_1s_choice_and_combines_the_choices(
     # and each configuration runs exactly once.
     assert len(result["summaries"]) == 8
     assert len(calls) == len(set(calls)) == 8
+
+
+def test_summarize_skips_change_episodes_whose_jump_windows_dont_fit():
+    # A change at step 5 leaves no room for the 20 steps before it, so its jump can't be
+    # measured. The summary must skip it and count it, not crash (PR #3 review).
+    import dataclasses
+
+    cfg = dataclasses.replace(CFG, fleet_change_prob=1.0, fleet_turnover=1.0, fleet_change_window=(5, 6))
+    s = summarize(cfg, episodes=2)
+    assert s["change_episodes"] == 2 and s["jump_skipped"] == 2
+    assert math.isnan(s["jump_share"])
+
+
+def test_the_sweep_falls_back_when_no_sigma_qualifies(monkeypatch):
+    # Noise that never lowers the best constant: criterion 7 finds nothing, so the sweep
+    # uses the largest sigma at which criterion 2 holds, and records both.
+    def no_noise_effect(config, episodes):
+        s = fake_summary(config, episodes)
+        s["return_mean_best_constant"] = -2.0
+        if config.noise_sigma == 0.02:
+            s["fleet_gap"] = 0.0  # criterion 2b fails at the largest sigma
+        return s
+
+    monkeypatch.setattr(run_pilots, "summarize", no_noise_effect)
+    result = sweep(
+        episodes=2, workers=1, search={"tau_max": (3.0,), "growth_rate": (0.5,)},
+        stage_1=("tau_max",), stage_2=("growth_rate",), sigmas=(0.0, 0.005, 0.01, 0.02), log=lambda msg: None,
+    )
+    assert result["sigma"].value is None and not result["sigma"].ok
+    assert result["sigma_fallback"].value == 0.01
+    assert result["sigma_used"] == 0.01

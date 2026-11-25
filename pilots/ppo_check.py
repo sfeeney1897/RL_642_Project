@@ -32,7 +32,7 @@ import numpy as np
 from fishery import TRAINING, FisheryEnv
 from fishery.controllers import ConstantCharge, InformedEscapement
 from pilots import criteria
-from pilots.metrics import change_jump
+from pilots.metrics import change_jump, jump_fits
 from pilots.run_pilots import REPO_ROOT, mean_se, run
 from training.train import load_run, make_config, read_run_config, train
 
@@ -41,9 +41,12 @@ RESULTS = REPO_ROOT / "pilots" / "results"
 
 
 def jump_share(r, tau_max: float) -> float:
-    """The share of change episodes whose charge jumps by >= JUMP_FRAC * tau_max."""
+    """The share of change episodes whose charge jumps by >= JUMP_FRAC * tau_max. Changes
+    too near the start or end of an episode to measure are skipped."""
     assert r.charges is not None, "run the controller with keep_charges=True"
-    jumps = [change_jump(c, t_c) for c, t_c in zip(r.charges, r.change_steps) if t_c is not None]
+    jumps = [
+        change_jump(c, t_c) for c, t_c in zip(r.charges, r.change_steps) if t_c is not None and jump_fits(t_c, len(c))
+    ]
     if not jumps:
         return float("nan")
     return float(np.mean(np.array(jumps) >= criteria.JUMP_FRAC * tau_max))

@@ -13,12 +13,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from numbers import Integral
 
-# The demand noise for the noise scenario (Claude's call, 2026-11-25). Criterion 7 found no
-# qualifying sigma: noise up to 0.02 didn't lower the best constant charge's return; it rose
-# from -1.05 to -0.84, because the zero floor on requests turns symmetric noise into extra
-# expected catch near a harvester's shut-off charge. 0.02 is the largest value tried.
-# Criterion 2 still holds there, and it lowers the informed reference's return by 0.22.
-# See docs/design/fleet-changes-and-pilots.md ("Results").
+# The demand noise for the noise scenario. pilots/results/chosen.json records it as
+# noise_sigma "used", and tests/test_chosen_values.py checks that the two match.
+# Criterion 7 found no qualifying sigma: noise up to 0.02 didn't lower the best constant
+# charge's return; it rose from -1.04 to -0.84, because the zero floor on requests turns
+# symmetric noise into extra expected catch near a harvester's shut-off charge. So the
+# sweep used the fallback rule added on 2026-11-25 (pilots.criteria.fallback_sigma): the
+# largest sigma tried at which criterion 2 still holds. See
+# docs/design/fleet-changes-and-pilots.md ("Results").
 NOISE_SIGMA = 0.02
 
 
@@ -64,8 +66,15 @@ class FisheryConfig:
             (0 <= self.fleet_change_prob <= 1, "fleet_change_prob must be in [0, 1]"),
             (0 <= self.fleet_turnover <= 1, "fleet_turnover must be in [0, 1]"),
             (
-                window_is_steps and 0 <= lo < hi <= self.max_steps,
-                "fleet_change_window must be two integer steps with 0 <= lo < hi <= max_steps",
+                window_is_steps and 0 <= lo < hi,
+                "fleet_change_window must be two integer steps with 0 <= lo < hi",
+            ),
+            # The window has to fit in the episode only when a change can happen, so short
+            # episodes with changes off are valid (PR #3 review, 2026-11-25).
+            (
+                self.fleet_change_prob == 0 or not window_is_steps or hi <= self.max_steps,
+                "fleet_change_window must end by max_steps when fleet changes are on; for "
+                "shorter episodes, move the window or set fleet_change_prob=0",
             ),
         ]
         for ok, message in checks:

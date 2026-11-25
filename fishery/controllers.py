@@ -8,7 +8,9 @@ trained governor and a baseline the same way:
 
 Design: docs/design/fleet-changes-and-pilots.md ("The informed reference", "Controllers").
 AI use: for InformedEscapement, Claude Code wrote the class layout, __init__ and the
-docstrings, and Ahad wrote the method bodies. Claude Code wrote ConstantCharge and
+docstrings, and Ahad wrote the method bodies. After the PR #3 review (2026-11-25), Claude
+changed predict in two ways: it now reads the fleet that fishes next, and the frozen
+variant recaptures its fleet at step 0. Claude Code also wrote ConstantCharge and
 FleetBlindEscapement (2026-11-25).
 """
 
@@ -61,8 +63,9 @@ class InformedEscapement:
     informed reference shows what ignoring the change costs.
 
     Args:
-        env: the Fishery env, wrapped or not. Only env.unwrapped.config and
-            env.unwrapped.population_params are used (the latter is PRIVILEGED).
+        env: the Fishery env, wrapped or not. Only env.unwrapped.config,
+            env.unwrapped.fleet_for_next_step and env.unwrapped.elapsed_steps are used.
+            The last two are PRIVILEGED.
         target_frac: X* / K, the escapement the reference aims for (0.5 in the spec).
         grid_size: how many charges, evenly spaced from 0 to tau_max, it compares.
         frozen: if True, use the fleet captured at the start of the episode.
@@ -130,9 +133,13 @@ class InformedEscapement:
             obs: one observation, shape (obs_dim,). obs[0] is S / K, so S = obs[0] * self._K.
             episode_start: truthy on an episode's first call. SB3-style loops pass
                 np.array([True]), so test it with np.any(...); None counts as False.
-            self.env.unwrapped.population_params: the current fleet (a, b), as copies.
-                With self.frozen, instead use self._frozen_params, captured from it
-                whenever episode_start is truthy or nothing has been captured yet.
+            self.env.unwrapped.fleet_for_next_step: the fleet (a, b) that fishes in the
+                step this action is for, as copies. It already includes a fleet change
+                that's due on that step, so the reference isn't one step behind it.
+                With self.frozen, use self._frozen_params instead. It's captured from
+                fleet_for_next_step whenever episode_start is truthy, nothing has been
+                captured yet, or the env is at step 0 (a new episode, even if the
+                caller never passes episode_start).
             self._choose_charge(S, a, b): the charge.
             The action is the inverse of dynamics.charge_from_action:
                 u = 2 * tau / tau_max - 1.
@@ -144,16 +151,17 @@ class InformedEscapement:
         """
 
         S = float(np.asarray(obs).reshape(-1)[0]) * self._K
+        env = self.env.unwrapped
 
         if self.frozen:
             first = episode_start is not None and bool(np.any(episode_start))
-            if first or self._frozen_params is None:
-                a, b = self.env.unwrapped.population_params
+            if first or self._frozen_params is None or env.elapsed_steps == 0:
+                a, b = env.fleet_for_next_step
                 self._frozen_params = (a, b)
             else:
                 a, b = self._frozen_params
         else:
-            a, b = self.env.unwrapped.population_params
+            a, b = env.fleet_for_next_step
 
         tau = self._choose_charge(S, a, b)
         tau_max = float(self._taus[-1])

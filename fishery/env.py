@@ -357,6 +357,28 @@ class FisheryEnv(gym.Env):
         """
         return self._a.copy(), self._b.copy()
 
+    @property
+    def fleet_for_next_step(self) -> tuple[np.ndarray, np.ndarray]:
+        """(a, b) of the fleet that fishes in the next call to step(), as copies. That's
+        the current fleet, unless a fleet change is due on that step, in which case it's
+        the fleet after the change. step() applies a change before computing the requests,
+        and a controller acts before step() runs, so this is the fleet its charge meets.
+
+        PRIVILEGED, like population_params. Added by Claude after the PR #3 review
+        (2026-11-25) so that the informed reference isn't one step behind a change.
+        """
+        a, b = self.population_params
+        if self._change_step is not None and self._t == self._change_step:
+            a[self._change_indices] = self._change_a
+            b[self._change_indices] = self._change_b
+        return a, b
+
+    @property
+    def elapsed_steps(self) -> int:
+        """Steps taken in this episode (0 right after reset). For privileged controllers
+        and analysis only: the governor must not observe the time step."""
+        return self._t
+
     def replace_harvesters(
         self, indices, a, b, type_name: str | Sequence[str] = "replaced"
     ) -> None:

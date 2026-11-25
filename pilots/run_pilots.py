@@ -43,7 +43,7 @@ from evaluation.metrics import GAMMA, discounted_return, recovery_time
 from fishery import AGGRESSIVE_HEAVY, TRAINING, FisheryConfig, FisheryEnv
 from fishery.controllers import ConstantCharge, FleetBlindEscapement, InformedEscapement
 from pilots import criteria
-from pilots.metrics import change_jump, charge_movement
+from pilots.metrics import change_jump, charge_movement, jump_fits
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -224,8 +224,11 @@ def summarize(config: FisheryConfig, episodes: int) -> dict:
     charges = informed.charges
     assert charges is not None  # run(..., keep_charges=True) above
     change = np.array([t_c is not None for t_c in informed.change_steps])
-    jumps = [change_jump(c, t_c) for c, t_c in zip(charges, informed.change_steps) if t_c is not None]
+    jumps = [
+        change_jump(c, t_c) for c, t_c in zip(charges, informed.change_steps) if t_c is not None and jump_fits(t_c, len(c))
+    ]
     s["change_episodes"] = int(change.sum())
+    s["jump_skipped"] = int(change.sum()) - len(jumps)  # changes too near the start or end to measure
     s["jump_share"] = (
         float(np.mean(np.array(jumps) >= criteria.JUMP_FRAC * config.tau_max)) if jumps else float("nan")
     )
@@ -293,9 +296,14 @@ def sweep(
     run_all([final, *sigma_configs], episodes, workers, cache, log)
     rows += [{"stage": 3, "param": "noise_sigma", "value": s, "config": c} for s, c in zip(sigmas, sigma_configs)]
     confirmation = cache[final]
-    sigma_choice = criteria.pick_sigma([(s, cache[c]) for s, c in zip(sigmas, sigma_configs)])
+    sigma_rows = [(s, cache[c]) for s, c in zip(sigmas, sigma_configs)]
+    sigma_choice = criteria.pick_sigma(sigma_rows)
+    sigma_fallback = None if sigma_choice.ok else criteria.fallback_sigma(sigma_rows)
+    sigma_used = sigma_choice.value if sigma_fallback is None else sigma_fallback.value
     log(f"  confirmation passes every gate: {criteria.passes(confirmation)}")
-    log(f"  noise_sigma = {sigma_choice.value}: {sigma_choice.reason}")
+    log(f"  noise_sigma (criterion 7) = {sigma_choice.value}: {sigma_choice.reason}")
+    if sigma_fallback is not None:
+        log(f"  noise_sigma used = {sigma_used}: {sigma_fallback.reason}")
     return {
         "baseline": baseline,
         "search": {p: tuple(search[p]) for p in (*stage_1, *stage_2)},
@@ -306,6 +314,8 @@ def sweep(
         "final": final,
         "confirmation": confirmation,
         "sigma": sigma_choice,
+        "sigma_fallback": sigma_fallback,
+        "sigma_used": sigma_used,
         "summaries": cache,
     }
 
@@ -386,7 +396,11 @@ def write_outputs(result: dict, out: Path, episodes: int, seconds: float) -> Non
         },
         "baseline": {k: _json_value(v) for k, v in dataclasses.asdict(result["baseline"]).items()},
         "decisions": {p: choice_json(c, getattr(result["baseline"], p)) for p, c in result["decisions"].items()},
-        "noise_sigma": choice_json(result["sigma"]),
+        "noise_sigma": {
+            **choice_json(result["sigma"]),
+            "fallback": None if result["sigma_fallback"] is None else choice_json(result["sigma_fallback"]),
+            "used": result["sigma_used"],  # fishery.config.NOISE_SIGMA must equal this
+        },
         "kept_as_first_tries": KEPT_AS_FIRST_TRIES,
         "final_config": {k: _json_value(v) for k, v in dataclasses.asdict(result["final"]).items()},
         "confirmation": {

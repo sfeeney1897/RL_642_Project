@@ -75,3 +75,10 @@ def test_the_move_into_step_20_counts_as_late():
 def test_charge_movement_rejects_episodes_too_short_for_both_parts(n):
     with pytest.raises(ValueError):
         charge_movement(np.zeros(n))
+
+
+@pytest.mark.parametrize("t_c, fits", [(19, False), (20, True), (150, True), (151, False)])
+def test_jump_fits_says_whether_both_windows_fit(t_c, fits):
+    from pilots.metrics import jump_fits
+
+    assert jump_fits(t_c, 200) is fits

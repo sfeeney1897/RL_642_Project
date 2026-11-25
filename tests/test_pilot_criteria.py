@@ -144,3 +144,17 @@ def test_pick_sigma_reports_none_when_no_sigma_qualifies():
 def test_pick_sigma_needs_the_sigma_zero_reference():
     with pytest.raises(ValueError):
         pick_sigma([(0.01, summary())])
+
+
+def test_fallback_sigma_is_the_largest_sigma_where_criterion_2_holds():
+    from pilots.criteria import fallback_sigma
+
+    candidates = [
+        (0.0, summary()),
+        (0.005, summary()),
+        (0.01, summary()),
+        (0.02, summary(fleet_gap_shift=0.0)),  # criterion 2b fails here
+    ]
+    choice = fallback_sigma(candidates)
+    assert choice.value == 0.01 and choice.ok and choice.passed == (0.005, 0.01)
+    assert fallback_sigma([(0.0, summary()), (0.01, summary(adapt_gap=0.0))]).value is None

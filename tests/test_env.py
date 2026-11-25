@@ -530,3 +530,12 @@ def test_random_stream_does_not_depend_on_actions_with_changes():
     changed_2 = sum(env_2.step(high)[4]["fleet_changed"] for _ in range(100))
     assert changed_1 == changed_2 == 1
     assert env_1.np_random.bit_generator.state == env_2.np_random.bit_generator.state
+
+
+def test_short_episodes_are_valid_when_fleet_changes_are_off():
+    # The change window has to fit in the episode only when a change can happen (PR #3 review).
+    assert FisheryConfig(max_steps=100, fleet_change_prob=0.0).max_steps == 100
+    with pytest.raises(ValueError, match="fleet_change_window"):
+        FisheryConfig(max_steps=100)  # changes are on, and the default window ends at 150
+    with pytest.raises(ValueError, match="fleet_change_window"):
+        FisheryConfig(fleet_change_prob=0.0, fleet_change_window=(150, 50))  # still malformed

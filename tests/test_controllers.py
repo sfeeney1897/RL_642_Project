@@ -257,3 +257,37 @@ def test_fleet_blind_matches_informed_when_the_fleet_is_the_average_one():
         )
         obs[0] = S
         assert charge_of(blind.predict(obs)[0]) == pytest.approx(charge_of(informed.predict(obs)[0]), abs=1e-6)
+
+
+# --- Fixes from the PR #3 review (Claude, 2026-11-25) ----------------------------------------
+
+
+def test_informed_uses_the_new_fleet_on_the_change_step_itself():
+    # step() swaps the harvesters before computing step 50's requests, so the fleet that
+    # fishes on step 50 is the new one. predict runs before step(), so the informed
+    # reference must look ahead to a change that's due, not read the fleet that's leaving.
+    env = FisheryEnv(ALWAYS)  # every harvester is replaced at the start of step 50
+    informed = InformedEscapement(env)
+    obs, _ = env.reset(seed=4)
+    for _ in range(50):
+        obs = env.step(HOLD)[0]  # steps 0-49 have run, so the next step() is the change step
+    obs = obs.copy()
+    obs[0] = 0.7
+    u_at_change = informed.predict(obs, episode_start=MIDWAY)[0]
+    old_a, old_b = env.population_params
+    assert env.step(HOLD)[4]["fleet_changed"]
+    new_a, new_b = env.population_params
+    reference = InformedEscapement(env)
+    expected_new = reference._choose_charge(0.7, new_a, new_b)
+    assert expected_new != reference._choose_charge(0.7, old_a, old_b)  # the fleets need different charges
+    assert charge_of(u_at_change) == pytest.approx(expected_new, abs=1e-6)
+
+
+def test_frozen_recaptures_at_a_new_episode_even_without_the_flag():
+    # A hand-written loop may never pass episode_start. The frozen reference must still
+    # take each new episode's fleet, which it can tell from the env being at step 0.
+    env = FisheryEnv(CFG)
+    frozen, informed = InformedEscapement(env, frozen=True), InformedEscapement(env)
+    for seed in (0, 1, 2):
+        obs = obs_with_stock(env, seed, 0.7)  # a reset, so step 0 of a new fleet
+        np.testing.assert_array_equal(frozen.predict(obs)[0], informed.predict(obs)[0], err_msg=f"seed {seed}")

@@ -15,6 +15,12 @@ JUMP_AFTER = (30, 50)  # ... with steps t_c + 30 to t_c + 49, after the charge h
 EARLY_STEPS = 20  # charge_movement's "early" part: steps 0-19
 
 
+def jump_fits(t_c: int, n_steps: int, before: int = JUMP_BEFORE, after: tuple[int, int] = JUMP_AFTER) -> bool:
+    """True if change_jump's two windows around a change at step t_c fit in an episode of
+    n_steps steps. Callers skip, and count, the change episodes where they don't."""
+    return t_c - before >= 0 and t_c + after[1] <= n_steps
+
+
 def change_jump(taus, t_c: int, before: int = JUMP_BEFORE, after: tuple[int, int] = JUMP_AFTER) -> float:
     """How far the charge moves after a fleet change at step t_c:
 
