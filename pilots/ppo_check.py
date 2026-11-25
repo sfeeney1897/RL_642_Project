@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,16 @@ from training.train import load_run, make_config, read_run_config, train
 
 EVAL_SEEDS = range(10_000, 10_100)  # the pilots' held-out seeds; Sean's start at 100,000
 RESULTS = REPO_ROOT / "pilots" / "results"
+
+
+def _strict(x):
+    """NaN (e.g. the jump share when training has no fleet changes) becomes null, so the
+    file is strict JSON."""
+    if isinstance(x, dict):
+        return {k: _strict(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_strict(v) for v in x]
+    return None if isinstance(x, float) and math.isnan(x) else x
 
 
 def jump_share(r, tau_max: float) -> float:
@@ -121,7 +132,7 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--out", type=Path, default=RESULTS / "ppo_check.json")
     args = parser.parse_args(argv)
     result = check(args.timesteps, args.seeds, chosen_path=args.chosen)
-    args.out.write_text(json.dumps(result, indent=2) + "\n")
+    args.out.write_text(json.dumps(_strict(result), indent=2, allow_nan=False) + "\n")
     for s in result["ppo"]:
         print(f"seed {s['seed']}: PPO {s['return_mean']:.2f} ± {s['return_se']:.2f}, "
               f"minus best constant {s['minus_best_constant']:.2f} ± {s['minus_best_constant_se']:.2f}, "

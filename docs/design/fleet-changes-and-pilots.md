@@ -241,7 +241,10 @@ The confirmation run uses the values actually used (with no fleet changes) on 20
 - **Validation (1 and 5):** with no charge, 100% of episodes deplete. At full charge, 100% recover from 0.2K, on both mixes.
 - **Fishing beats regulating (3):** the informed reference's benefit is 9.59, and its cost 0.93.
 - **Reported (4):** training has no fleet changes now, so there's no jump share to report. With random turnover at p = 0.5, the jump share was 23%, and ignoring a change cost 0.032 (`change_effect.json`).
-- **Learnability (6):** PPO_RESULT_PLACEHOLDER
+- **Learnability (6), from `python -m pilots.ppo_check --timesteps 300000 --seeds 0 1` (`ppo_check.json`):** PPO with default settings, trained on the fixed fleet, passes.
+  - On held-out seeds 10,000–10,099, it scores 8.74 ± 0.06 (seed 0) and 8.81 ± 0.07 (seed 1). The informed reference scores 8.89 ± 0.06 and the best constant charge −1.55 ± 0.15, so PPO beats the constant by 10.3 ± 0.2.
+  - Each seed trained in about 2 minutes (2,100–2,600 steps/s). Getting within 0.1–0.15 of the informed reference that fast fits the pre-check: on the training mix, a stock rule is nearly enough.
+  - An earlier run that evening, with random turnover in training, gave 8.78 and 8.81, so turnover made no difference here either.
 
 Two calls beyond the rule (Claude's, since Ahad deferred them):
 - **r stays at 0.5, as the rule says, after a check.**

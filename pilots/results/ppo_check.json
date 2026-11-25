@@ -1,5 +1,5 @@
 {
-  "created": "2026-11-25T18:03:16",
+  "created": "2026-11-25T18:38:02",
   "command": "python -m pilots.ppo_check --timesteps 300000 --seeds 0 1",
   "algorithm": "SB3 PPO, MlpPolicy, default hyperparameters plus gamma = 0.99, history_len = 5",
   "hparams_overrides": {},
@@ -25,7 +25,7 @@
       0.2,
       1.0
     ],
-    "fleet_change_prob": 0.5,
+    "fleet_change_prob": 0.0,
     "fleet_change_window": [
       50,
       150
@@ -34,40 +34,40 @@
   },
   "best_constant_tau": 1.875,
   "best_constant": {
-    "return_mean": -1.5748091100761468,
-    "return_se": 0.14196996882368654
+    "return_mean": -1.54571808807191,
+    "return_se": 0.1517874959685949
   },
   "informed": {
-    "return_mean": 8.887636236788405,
-    "return_se": 0.058923671722059,
-    "jump_share": 0.2830188679245283
+    "return_mean": 8.889623966745551,
+    "return_se": 0.06219918647249871,
+    "jump_share": null
   },
   "ppo": [
     {
       "seed": 0,
-      "run_dir": "runs/pilot_ppo_check/ppo/seed0_300000_20261125-175925",
-      "return_mean": 8.777678325526603,
-      "return_se": 0.06382655392455637,
-      "minus_best_constant": 10.35248743560275,
-      "minus_best_constant_se": 0.19727677095989932,
+      "run_dir": "runs/pilot_ppo_check/ppo/seed0_300000_20261125-183335",
+      "return_mean": 8.737660785778099,
+      "return_se": 0.0609530787787941,
+      "minus_best_constant": 10.283378873850008,
+      "minus_best_constant_se": 0.20387297862808307,
       "beats_best_constant": true,
-      "jump_share": 0.2830188679245283,
+      "jump_share": null,
       "depletion": 0.0,
-      "wall_clock_seconds": 109.13435633400059,
-      "env_steps_per_second": 2758.581349750506
+      "wall_clock_seconds": 142.60803862500052,
+      "env_steps_per_second": 2111.0731407761054
     },
     {
       "seed": 1,
-      "run_dir": "runs/pilot_ppo_check/ppo/seed1_300000_20261125-180118",
-      "return_mean": 8.807844874357635,
-      "return_se": 0.06513381420330148,
-      "minus_best_constant": 10.382653984433782,
-      "minus_best_constant_se": 0.19874029943730234,
+      "run_dir": "runs/pilot_ppo_check/ppo/seed1_300000_20261125-183602",
+      "return_mean": 8.810603281187737,
+      "return_se": 0.07146290979046185,
+      "minus_best_constant": 10.356321369259646,
+      "minus_best_constant_se": 0.21326003065155721,
       "beats_best_constant": true,
-      "jump_share": 0.2830188679245283,
+      "jump_share": null,
       "depletion": 0.0,
-      "wall_clock_seconds": 115.02880758399988,
-      "env_steps_per_second": 2617.222644685364
+      "wall_clock_seconds": 117.29956008299996,
+      "env_steps_per_second": 2566.556940085503
     }
   ],
   "criterion_6_passes": true
