@@ -49,14 +49,16 @@ Starts on a stand-in environment (Gymnasium's `Pendulum-v1` has the same continu
 
 **Code**
 
-- [ ] **Wed Nov 18** · **Setup.** Python 3.12 environment from `requirements.txt` (commands in `CLAUDE.md`).
-- [ ] **Sun Nov 22** · **Training scripts.** PPO on the 5-step history and RecurrentPPO on one-step observations, sharing configs, seeds, TensorBoard logs, checkpoints and wall-clock timing.
+- [x] **Wed Nov 18** · **Setup.** Python 3.12 environment from `requirements.txt` (commands in `CLAUDE.md`). Done Tue Nov 24, as the conda env `fishery`; all pinned versions installed and every test passes.
+- [x] **Sun Nov 22** · **Training scripts.** PPO on the 5-step history and RecurrentPPO on one-step observations, sharing configs, seeds, TensorBoard logs, checkpoints and wall-clock timing. Done Tue Nov 24: `training/train.py` (usage in `CLAUDE.md`), with tests in `tests/test_train.py`.
 - [ ] **Tue Nov 24** · **RL hyperparameters,** chosen and logged. RecurrentPPO gets its own tuning pass instead of reusing PPO's settings.
-- [ ] **Tue Nov 24** · **Evaluation harness.** Runs any controller (learned, baseline or reference) on held-out episodes, carrying the LSTM state for RecurrentPPO.
-- [ ] **Tue Nov 24** · **Metrics, with unit tests.** Discounted return, depletion rate, intervention cost, recovery time, Gini of cumulative harvest.
+- [x] **Tue Nov 24** · **Evaluation harness.** Runs any controller (learned, baseline or reference) on held-out episodes, carrying the LSTM state for RecurrentPPO. Done: `evaluation/harness.py`. Any controller with SB3's `predict(obs, state, episode_start)` works, and held-out seeds start at 100,000.
+- [x] **Tue Nov 24** · **Metrics, with unit tests.** Discounted return, depletion rate, intervention cost, recovery time, Gini of cumulative harvest. Done: `evaluation/metrics.py`, with tests in `tests/test_metrics.py`.
 - [ ] **Sun Nov 29** · **Main runs.** 5 seeds each of PPO and RecurrentPPO at matched step budgets, evaluated in every scenario.
 - [ ] **Mon Nov 30** · **Statistics and figures.** Error bars that separate seed-to-seed from episode-to-episode variation, plus the results tables.
 - [ ] *If time allows:* the stretch-goal experiment (an unannounced mid-episode population change).
+
+Status on Tue Nov 24: setup, the training script, the evaluation harness and the metrics are done on the `sean-dev` branch (commits `996400f` and `01db890`), not yet merged to `main`. Their 36 new tests pass on `sean-dev` and against `ahad-dev`'s fleet-change env. Measured on Sean's 12-core Windows PC: PPO trains at about 1,300 env steps/s and RecurrentPPO at about 100–130, so 1M RecurrentPPO steps take 2–3 hours per seed. Still to do: the RL hyperparameters, which wait on the environment parameters being frozen after Ahad's pilot runs. Open questions for Ahad: when the parameters freeze, and whether the Gini should be computed per harvester or per slot once fleet changes are in.
 
 **Report sections** (draft by Wed Dec 2)
 
