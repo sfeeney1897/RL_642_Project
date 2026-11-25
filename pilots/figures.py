@@ -6,8 +6,6 @@ fresh runs of single episodes.
 It writes:
     report/figures/episode.pdf     one episode's stock and charge under four controllers
                                    (also as .png, to look at)
-    report/figures/scenarios.pdf   return with 95% CI for the informed reference and two
-                                   tuned baselines, across scenarios (pilots/results/scenarios.json)
     report/tables/parameters.tex   how each environment parameter was chosen (chosen.json)
     report/tables/baselines.tex    how each baseline was tuned (baselines.json)
     report/tables/change_effect.tex  random turnover vs aggressive entry (change_effect.json)
@@ -78,20 +76,24 @@ def episode_figure(out: Path = FIGURES) -> dict:
     ]
     logs = [(name, run_episode(env, c, EPISODE_SEED, options={"initial_stock": EPISODE_S0 * cfg.carrying_capacity})) for name, c in runs]
 
-    fig, (ax_s, ax_c) = plt.subplots(2, 1, figsize=(6.5, 4.0), sharex=True, gridspec_kw={"hspace": 0.12})
-    for (name, log), color in zip(logs, SERIES):
-        ax_s.plot(np.arange(log.length + 1), log.stocks / cfg.carrying_capacity, color=color, label=name)
-        ax_c.plot(np.arange(log.length), log.charges, color=color, label=name, drawstyle="steps-post")
-    for y, text in ((0.5, r"$X^* = K/2$"), (cfg.s_crit_frac, r"$S_{\mathrm{crit}} = 0.1K$")):
-        ax_s.axhline(y, color=RULE, linewidth=0.8, zorder=1)
-        ax_s.text(201, y, " " + text, va="center", ha="left", fontsize=8, color=TEXT_2)
-    # Direct labels at the line ends, where they don't collide (the legend carries the rest).
+    fig, (ax_s, ax_c) = plt.subplots(2, 1, figsize=(5.6, 3.9), sharex=True, gridspec_kw={"hspace": 0.12})
+    # Slot 1 (the informed reference) is drawn last, so it stays visible where lines coincide.
+    for i, ((name, log), color) in reversed(list(enumerate(zip(logs, SERIES)))):
+        ax_s.plot(np.arange(log.length + 1), log.stocks / cfg.carrying_capacity, color=color, label=name, zorder=3 + (4 - i))
+        ax_c.plot(np.arange(log.length), log.charges, color=color, label=name, drawstyle="steps-post", zorder=3 + (4 - i))
+    ax_s.axhline(cfg.s_crit_frac, color=RULE, linewidth=0.8, zorder=1)
+    ax_s.text(3, cfg.s_crit_frac + 0.025, r"$S_{\mathrm{crit}} = 0.1K$", fontsize=7.5, color=TEXT_2, va="bottom")
+    # Direct labels at the line ends, spread apart where lines converge and tied back to
+    # their lines with thin leader lines (the legend above carries identity too).
     ends = sorted(((log.stocks[-1] / cfg.carrying_capacity, name) for name, log in logs), reverse=True)
-    last_y = None
+    placed: list[float] = []
     for y, name in ends:
-        if last_y is None or last_y - y > 0.07:
-            ax_s.annotate(name, (200, y), xytext=(4, 0), textcoords="offset points", va="center", fontsize=7.5, color=TEXT)
-            last_y = y
+        label_y = min(y, placed[-1] - 0.085) if placed else y
+        placed.append(label_y)
+        ax_s.annotate(
+            name, xy=(200, y), xytext=(212, label_y), textcoords="data", va="center", fontsize=7.5, color=TEXT,
+            annotation_clip=False, arrowprops={"arrowstyle": "-", "color": RULE, "linewidth": 0.6, "shrinkA": 0, "shrinkB": 2},
+        )
     ax_s.set_ylabel(r"Stock $S_t/K$")
     ax_s.set_ylim(0, 1.02)
     ax_c.set_ylabel(r"Charge $\tau_t$")
@@ -99,38 +101,15 @@ def episode_figure(out: Path = FIGURES) -> dict:
     ax_c.set_xlabel(r"Step $t$")
     ax_c.set_xlim(0, 200)
     handles, labels = ax_s.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0), handlelength=1.6, columnspacing=1.4)
+    order = [labels.index(name) for name, _ in runs]  # legend in slot order (plotting was reversed)
+    fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper center", ncol=4,
+               bbox_to_anchor=(0.55, 1.0), handlelength=1.6, columnspacing=1.2)
     fig.subplots_adjust(top=0.9)
     out.mkdir(parents=True, exist_ok=True)
     fig.savefig(out / "episode.pdf")
     fig.savefig(out / "episode.png", dpi=200)
     plt.close(fig)
     return {name: discounted_return(log.rewards) for name, log in logs}
-
-
-def scenarios_figure(out: Path = FIGURES, names=("training", "aggressive_heavy", "aggressive_entry", "depleted_start")) -> None:
-    """Mean discounted return with 95% CI (1.96 SE over episodes) of the informed reference
-    and the tuned stock rule and constant charge, across scenarios."""
-    data = json.loads((RESULTS / "scenarios.json").read_text())["scenarios"]
-    series = (("informed", "Informed reference"), ("stock_rule", "Stock rule (tuned)"), ("constant", "Constant charge (tuned)"))
-    labels = {"training": "Training mix", "aggressive_heavy": "Aggressive-heavy\n(75% aggressive)",
-              "aggressive_entry": "Aggressive entry\n(at step 100)", "depleted_start": "Depleted start\n($S_0 \\leq 0.2K$)"}
-    fig, ax = plt.subplots(figsize=(6.5, 2.8))
-    width, x = 0.26, np.arange(len(names))
-    for i, ((key, label), color) in enumerate(zip(series, SERIES)):
-        means = np.array([data[n][key]["return_mean"] for n in names])
-        ci = 1.96 * np.array([data[n][key]["return_se"] for n in names])
-        ax.bar(x + (i - 1) * width, means, width * 0.9, color=color, label=label, zorder=2)
-        ax.errorbar(x + (i - 1) * width, means, yerr=ci, fmt="none", ecolor=TEXT, elinewidth=0.8, capsize=2, zorder=3)
-    ax.axhline(0, color=RULE, linewidth=0.8, zorder=1)
-    ax.set_xticks(x, [labels[n] if n in labels else n for n in names])
-    ax.set_ylabel("Discounted return")
-    ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.16), handlelength=1.2)
-    out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "scenarios.pdf")
-    fig.savefig(out / "scenarios.png", dpi=200)
-    plt.close(fig)
 
 
 def _fmt(x, digits=2):
@@ -147,13 +126,13 @@ def tables(out: Path = TABLES) -> None:
     ]
     lines = [
         "% Generated by `python -m pilots.figures` from pilots/results/chosen.json. Needs booktabs.",
-        r"\begin{tabular}{llll}", r"\toprule", r"Parameter & Values tried & Chosen & How chosen \\", r"\midrule",
+        r"\begin{tabular}{lllp{6cm}}", r"\toprule", r"Parameter & Values tried & Chosen & How chosen \\", r"\midrule",
     ]
     for tex, key in rows:
         d = chosen["decisions"][key]
         value = chosen["final_config"][key]
         if key in chosen.get("overrides", {}):
-            how = "overridden after the sweep (no effect on any stock-reading controller)"
+            how = "rule kept 0.5; overridden after the sweep (no effect on controllers that read the stock)"
         elif d["value"] == d["today"]:
             how = "first try passed every criterion"
         else:
@@ -166,7 +145,7 @@ def tables(out: Path = TABLES) -> None:
 
     base = json.loads((RESULTS / "baselines.json").read_text())["baselines"]
     names = (("No charge", "no_charge", None), ("Constant charge", "constant", r"$\tau$"),
-             ("Stock rule", "stock_rule", r"$S_{lo}, S_{hi}, \tau_{top}$"), ("Adaptive feedback", "adaptive", r"$k, X^*, \tau_{\mathrm{init}}$"))
+             ("Stock rule", "stock_rule", r"$S_{\mathrm{lo}}, S_{\mathrm{hi}}, \tau_{\mathrm{top}}$"), ("Adaptive feedback", "adaptive", r"$k, X^*, \tau_{\mathrm{init}}$"))
     lines = [
         "% Generated by `python -m pilots.figures` from pilots/results/baselines.json. Needs booktabs.",
         r"\begin{tabular}{llrr}", r"\toprule", r"Baseline & Tuned value & Trials & Validation return \\", r"\midrule",
@@ -201,8 +180,6 @@ def main() -> None:
     _style()
     returns = episode_figure()
     print("episode figure, discounted returns:", {k: round(v, 2) for k, v in returns.items()})
-    if (RESULTS / "scenarios.json").exists():
-        scenarios_figure()
     tables()
     print(f"wrote {FIGURES} and {TABLES}")
 
