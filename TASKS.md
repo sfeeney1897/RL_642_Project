@@ -29,9 +29,9 @@ This track is the critical path: the real experiments can't start until the simu
   - `python -m pilots.run_pilots` ran 16 configurations at 200 episodes each and chose τ_max = 3. The other values stayed; σ = 0.02 is for the noise scenario only. Fleet changes are off in training: Claude's call, recorded as an override, with evidence in `pilots/results/change_effect.json`.
   - `pilots/results/chosen.json` has the search space, the trial count and the reason for each value, and the `FisheryConfig` defaults are now those values.
   - `pilots/results/ppo_check.json` is the PPO learnability check. PPO with default settings, trained on the fixed fleet, scores 8.74 and 8.81 on held-out seeds at 300,000 steps, against 8.89 for the informed reference and −1.55 for the best constant.
-- [ ] **Fri Nov 27** (moved from Tue Nov 24) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. `ConstantCharge` (`fishery/controllers.py`) already covers no charge and the constant charge, but not their tuning.
+- [ ] **Mon Nov 30** (moved from Tue Nov 24; Ahad is away Nov 27–29) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. `ConstantCharge` (`fishery/controllers.py`) already covers no charge and the constant charge, but not their tuning.
 - [x] **Sun Nov 22** (moved up from Tue Nov 24) · **Informed escapement reference** that knows every harvester's parameters. Done: `InformedEscapement` in `fishery/controllers.py`, with a frozen variant that keeps the fleet from the start of the episode. Also added on Nov 25: `FleetBlindEscapement`, the same rule assuming the training mix's average fleet, which reads only the stock.
-- [ ] **Sat Nov 28** (moved up from Sun Nov 29, for Sean's Sunday runs) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`).
+- [ ] **Mon Nov 30** (moved from Sun Nov 29) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`).
 - [ ] *If time allows:* the DP reference, and sensitivity sweeps over ε, r, S₀, c, λ, S_crit and the linear-benefit variant.
 
 **Report sections** (draft by Wed Dec 2)
@@ -93,9 +93,10 @@ Answered on Wed Nov 25 (Ahad, with Claude Code): the parameters froze on Nov 25 
 |---|---|---|
 | Tue Nov 17 – Wed Nov 18 | Both | Kickoff; environment interface frozen |
 | **Sat Nov 21** | Ahad → Sean | **Handoff 1:** the simulator passes its validation tests, and Sean points the training scripts at it |
-| **Fri Nov 27** (moved from Tue Nov 24) | Ahad → Sean | **Handoff 2:** tuned baselines and the informed reference plug into the evaluation harness. The first PPO results (the learnability check) came on Wed Nov 25. |
+| **Mon Nov 30** (moved from Tue Nov 24) | Ahad → Sean | **Handoff 2:** tuned baselines and the informed reference plug into the evaluation harness. The first PPO results (the learnability check) came on Wed Nov 25. |
 | Wed Nov 25 – Sun Nov 29 | Both | Thanksgiving week (Nov 26): long training runs go overnight, scenarios get finished, drafting starts |
-| **Mon Nov 30** | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
+| Fri Nov 27 – Sun Nov 29 | Sean | Ahad is away. Sean reviews and merges PR #3, then tunes the RL hyperparameters and starts the main training runs on the frozen config. |
+| **Tue Dec 1** (moved from Mon Nov 30) | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
 | Tue Dec 1 – Wed Dec 2 | Both | Write sections and the README |
 | Thu Dec 3 | Both | Record the video; Ahad edits and uploads it while Sean assembles the PDF; proofread each other's sections |
 | Fri Dec 4 | Both | Buffer day; submit by 11:59pm |
