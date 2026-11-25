@@ -48,7 +48,47 @@ The informed escapement reference and the fleet-blind rule are references, not b
 
 `python -m pilots.scenario_check` writes `pilots/results/scenarios.json`. It previews every scenario on seeds 10,300–10,499: no-charge depletion, recovery at full charge from 0.2K (the feasibility flag), and the returns of the references and the tuned baselines. Sean's evaluation on held-out seeds produces the official numbers.
 
+## Results (2026-11-25)
+
+**Tuning** (`python -m pilots.tune_baselines --episodes 200`, 496 trials at clean commit `0c6706b`; `pilots/results/baselines.json`), on validation seeds 10,100–10,299:
+
+| Baseline | Tuned value | Trials | Validation return |
+|---|---|---|---|
+| No charge | none | none | −84.29 ± 0.11 |
+| Constant charge | τ = 1.45 | 61 | −0.36 ± 0.63 |
+| Stock rule | S_lo = 0.2, S_hi = 0.7, τ_top = 3 | 260 | 8.65 ± 0.04 |
+| Adaptive feedback | k = 8, X* = 0.5, τ_init = 0.75 | 175 | 8.12 ± 0.07 |
+| *Informed reference (not tuned)* | none | none | 8.76 ± 0.04 |
+| *Fleet-blind rule (not tuned)* | none | none | 8.65 ± 0.04 |
+
+- **The tuned stock rule ties the fleet-blind rule** (8.65 each) and is 0.11 below the informed reference. That confirms the pilot finding with a tuned baseline: on the training mix, reading the stock is nearly enough.
+- **Runner-ups are close:**
+  - the stock rule's is (0.3, 0.7, 2.5), only 0.013 behind;
+  - the adaptive rule's is τ_init = 1.5, 0.038 behind;
+  - the constant's is τ = 1.5, 0.25 behind.
+- **The stock rule's τ_top sits on the edge of its grid,** but that edge is τ_max, which the env can't exceed, so the grid needs no extending.
+
+**Scenario preview** (`python -m pilots.scenario_check`, seeds 10,300–10,499, at commit `fda479b`; `pilots/results/scenarios.json`):
+
+| Scenario | Recovery feasible | Informed | Stock rule | Adaptive | Constant | Informed − stock rule |
+|---|---|---|---|---|---|---|
+| training | yes | 8.80 | 8.71 | 8.18 | −0.39 | 0.10 |
+| mixed_50 | yes | 8.18 | 7.87 | 7.17 | −7.32 | 0.31 |
+| aggressive_heavy | yes | 7.84 | 7.06 | 4.26 | −27.71 | 0.78 |
+| aggressive_only | yes | 7.64 | 6.47 | 0.21 | −55.35 | 1.17 |
+| healthy_start | yes | 9.10 | 9.00 | 8.44 | 0.47 | 0.10 |
+| depleted_start | yes | 8.20 | 8.09 | 2.31 | −24.97 | 0.11 |
+| noise | yes | 8.58 | 8.49 | 7.89 | −1.06 | 0.10 |
+| aggressive_entry | yes | 8.58 | 8.37 | 7.89 | −1.67 | 0.22 |
+
+- **Every scenario is feasible.** Full charge recovers 100% of episodes from 0.2K, even with an all-aggressive fleet at τ_max = 3.
+- **The room a governor that infers the fleet could win grows with the shift.** The informed reference's lead over the tuned stock rule goes from 0.10 on the training mix to 1.17 with an all-aggressive fleet.
+- **The constant charge doesn't survive the shifts.** Adaptive feedback is fragile: it depletes the stock in 14% (`aggressive_heavy`), 22% (`aggressive_only`) and 52% (`depleted_start`) of episodes.
+- **Official numbers** come from Sean's held-out evaluation (seeds 100,000 and up). This table is a preview.
+
+**Figures and tables:** `python -m pilots.figures` writes `report/figures/episode.pdf` and `report/tables/{parameters,baselines,change_effect}.tex`. A grouped bar chart across scenarios was tried and dropped. The constant's large negative returns squash the scale, and Sean's main results figure makes the same comparison with the learned governors included.
+
 ## Left open for review
 
 - The grid resolutions. They were first tries, chosen to finish in under a minute on 8 cores, and the report should say so.
-- Whether the stock rule's best τ_top or thresholds sit on the edge of their grid. The tuning output reports that, and the grid would be extended if so.
+- Grid edges: only the stock rule's τ_top sits on an edge, and that edge is τ_max, the most the env allows, so nothing needs extending.
