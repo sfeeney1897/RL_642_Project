@@ -1,15 +1,25 @@
 """Simulator parameters.
 
-Values marked PLACEHOLDER are Claude's first-try values, chosen so the spec's validation
-conditions hold (the stock depletes with no charge and recovers under a feasible one).
-The pilot runs (TASKS.md, Sun Nov 22) replace them, and the report must say how each
-value was chosen. The other values come from report/lit_survey.tex.
+The values marked PILOT were set by the pilot sweep on 2026-11-25. pilots/run_pilots.py
+applies the rule in docs/design/fleet-changes-and-pilots.md ("Search"), and
+pilots/results/chosen.json records the search space, the trial count and why each value
+was chosen. "FIRST TRY" values were kept from the first try without a sweep, as the
+design says, and the report must say so. The other values come from
+report/lit_survey.tex (spec).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from numbers import Integral
+
+# The demand noise for the noise scenario (Claude's call, 2026-11-25). Criterion 7 found no
+# qualifying sigma: noise up to 0.02 didn't lower the best constant charge's return; it rose
+# from -1.05 to -0.84, because the zero floor on requests turns symmetric noise into extra
+# expected catch near a harvester's shut-off charge. 0.02 is the largest value tried.
+# Criterion 2 still holds there, and it lowers the informed reference's return by 0.22.
+# See docs/design/fleet-changes-and-pilots.md ("Results").
+NOISE_SIGMA = 0.02
 
 
 @dataclass(frozen=True)
@@ -18,21 +28,21 @@ class FisheryConfig:
     and log a run's settings with dataclasses.asdict(config)."""
 
     n_harvesters: int = 8  # N (spec)
-    carrying_capacity: float = 1.0  # K (PLACEHOLDER; K = 1 normalizes the units)
-    growth_rate: float = 0.5  # r, with 0 < r <= 1 (PLACEHOLDER)
-    tau_max: float = 2.0  # the largest charge (PLACEHOLDER)
+    carrying_capacity: float = 1.0  # K (FIRST TRY; K = 1 normalizes the units)
+    growth_rate: float = 0.5  # r, with 0 < r <= 1 (PILOT: today's value passes every gate; chosen.json)
+    tau_max: float = 3.0  # the largest charge (PILOT: 2.0 failed criterion 5, 77.5% < 80%; chosen.json)
     epsilon: float = 0.05  # the fraction of stock that can't be caught (spec)
     s_crit_frac: float = 0.1  # S_crit = 0.1 K (spec)
-    intervention_cost: float = 0.05  # c (PLACEHOLDER)
-    depletion_penalty: float = 1.0  # lambda (PLACEHOLDER)
-    noise_sigma: float = 0.0  # sigma; 0 means deterministic responses (robustness runs set it)
+    intervention_cost: float = 0.05  # c (PILOT: today's value passes every gate; chosen.json)
+    depletion_penalty: float = 1.0  # lambda (PILOT: today's value passes every gate; chosen.json)
+    noise_sigma: float = 0.0  # sigma; 0 in training. The noise scenario uses NOISE_SIGMA below.
     benefit: str = "log"  # "log" (spec) or "linear" (the spec's linear-benefit variant)
     max_steps: int = 200  # episodes are truncated here (spec)
     initial_stock_range: tuple[float, float] = (0.2, 1.0)  # S_0 ~ U[0.2 K, K], fractions of K (spec)
     # One unannounced fleet change per episode at most (docs/design/fleet-changes-and-pilots.md).
-    fleet_change_prob: float = 0.5  # chance that an episode has a change (PLACEHOLDER)
-    fleet_change_window: tuple[int, int] = (50, 150)  # change step drawn from [lo, hi) (PLACEHOLDER)
-    fleet_turnover: float = 0.5  # each harvester's chance of leaving at the change (PLACEHOLDER)
+    fleet_change_prob: float = 0.5  # chance that an episode has a change (PILOT: passes; chosen.json)
+    fleet_change_window: tuple[int, int] = (50, 150)  # change step drawn from [lo, hi) (FIRST TRY)
+    fleet_turnover: float = 0.5  # each harvester's chance of leaving at the change (PILOT: passes; chosen.json)
 
     def __post_init__(self):
         low, high = self.initial_stock_range

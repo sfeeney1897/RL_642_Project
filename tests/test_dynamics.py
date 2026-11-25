@@ -191,13 +191,14 @@ def test_regrowth_stays_in_bounds(r):
 )
 def test_reward_log_benefit_and_cost(tau, expected_cost):
     """
-    With the default config (h0 = K/N = 0.125, c = 0.05, tau_max = 2), the
-    benefit is the mean of log(1 + h_i / h0), the cost is c * tau / tau_max,
-    and there is no penalty while S' >= S_crit.
+    With h0 = K/N = 0.125, c = 0.05 and tau_max = 2, the benefit is the mean of
+    log(1 + h_i / h0), the cost is c * tau / tau_max, and there is no penalty while
+    S' >= S_crit. tau_max is pinned at 2 because the pilots raised the default to 3
+    (2026-11-25), and the expected costs below are worked out for 2.
 
     Suggested input: h = one harvester at h0 and seven at 0, tau = 1, S' = 0.5.
     """
-    config = FisheryConfig()
+    config = FisheryConfig(tau_max=2.0)
     h = np.array([0.125] + [0.0] * 7)
 
     benefit, cost, penalty = reward_terms(h, tau, 0.5, config)
@@ -235,7 +236,7 @@ def test_reward_linear_benefit():
 
     Suggested input: FisheryConfig(benefit="linear"), with the same h and tau.
     """
-    config = FisheryConfig(benefit="linear")
+    config = FisheryConfig(benefit="linear", tau_max=2.0)  # pinned as in the log test
     h = np.array([0.125] + [0.0] * 7)
 
     benefit, cost, penalty = reward_terms(h, 1.0, 0.5, config)

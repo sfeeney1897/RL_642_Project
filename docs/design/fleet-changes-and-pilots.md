@@ -1,6 +1,6 @@
 # Design: fleet changes and the pilot runs
 
-Status: approved by Ahad on 2026-11-22. Written by Claude Code from that day's conversation; it builds on `docs/design/fishery-env.md`. Revised by Claude on 2026-11-25, after a pre-check and before any sweep ran: the controllers, the criteria, the search and who writes what. Ahad deferred these calls to Claude. See "Pre-check (2026-11-25)".
+Status: approved by Ahad on 2026-11-22. Written by Claude Code from that day's conversation; it builds on `docs/design/fishery-env.md`. Revised by Claude on 2026-11-25, after a pre-check and before any sweep ran: the controllers, the criteria, the search and who writes what. Ahad deferred these calls to Claude. See "Pre-check (2026-11-25)". The sweep ran the same evening, and its outcome is in "Results (2026-11-25)".
 
 ## Intent
 
@@ -209,6 +209,48 @@ If it doesn't beat the best constant charge, repeat at 1,000,000 steps before ch
 - **`pilots/results/sweep.csv`** has one row per configuration and controller, with the metrics.
 - **`pilots/results/chosen.json`** records the search space, the trial count, the chosen values, and the criterion that picked each.
 - **The chosen values become the `FisheryConfig` defaults,** and the parameter table in `docs/design/fishery-env.md` is updated.
+
+### Results (2026-11-25)
+
+`python -m pilots.run_pilots --episodes 200` ran 16 configurations in 166 s on 8 cores, at commit `1d54224`. The numbers here come from that run (`pilots/results/chosen.json`, `criteria.csv` and `sweep.csv`), except for the r = 0.3 check, which comes from `python -m pilots.gap_tails --episodes 400` (`gap_tails.json`).
+
+| Parameter | Tried | Chosen | Why |
+|---|---|---|---|
+| τ_max | 2, 3, 4 | **3** | 2 fails criterion 5: only 77.5% of `AGGRESSIVE_HEAVY` episodes recover at full charge. 3 and 4 both pass every gate. 3 has the slightly larger fleet gap (0.112 vs 0.106, within one SE) and is the smaller change. |
+| c | 0.01, 0.025, 0.05, 0.1 | 0.05 | today's value passes every gate |
+| λ | 0.5, 1, 2 | 1 | today's value passes every gate |
+| r | 0.3, 0.5, 0.8 | 0.5 | today's value passes every gate (for r = 0.3, see below) |
+| `fleet_turnover` | 0.25, 0.5, 0.75 | 0.5 | today's value passes every gate |
+| `fleet_change_prob` | 0.5, 1 | 0.5 | today's value passes every gate |
+| σ (noise scenario only) | 0, 0.005, 0.01, 0.02 | 0.02 | Claude's call: criterion 7 found no value (see below) |
+
+Kept as first tries, because no criterion failed: K = 1, the (a, b) ranges, the 75/25 mixture and the change window [50, 150).
+
+The confirmation run of the chosen values (200 episodes, seeds 0–199) passes every gate:
+
+| Controller | Discounted return |
+|---|---|
+| Informed reference | 8.66 ± 0.04 |
+| Fleet-blind rule | 8.55 |
+| Hindsight constant (the best grid charge for each episode) | 5.60 |
+| Best constant charge (τ = 1.875) | −1.04 ± 0.11 |
+| No charge | −84.2 |
+
+- **Room to adapt (2a):** informed − best constant = 9.71 ± 0.14.
+- **Room to infer (2b):** informed − fleet-blind = 0.112 ± 0.009 on `TRAINING`, and 4.65 ± 1.29 on `AGGRESSIVE_HEAVY` (7.77 vs 3.12). On the shift, the fleet-blind rule depletes the stock in 5% of episodes, and the informed reference in none.
+- **Validation (1 and 5):** with no charge, 100% of episodes deplete. At full charge, 100% recover from 0.2K, on both mixes.
+- **Fishing beats regulating (3):** the informed reference's benefit is 9.60, and its cost 0.94.
+- **Reported (4):** in the 90 change episodes, the informed reference's charge jumps by at least 0.3 in 23% of them. Ignoring the change costs 0.031 ± 0.006.
+
+Two calls beyond the rule (Claude's, since Ahad deferred them):
+- **r stays at 0.5, as the rule says, after a check.**
+  - In the sweep, the fleet gap at r = 0.3 was 1.77 ± 0.80, 15 times its value at r = 0.5, which looked like more room to infer.
+  - The 400-episode check shows a tail effect. The median gap is 0.026 at r = 0.3 (0.072 at r = 0.5), and the mean comes from the 1.8% of episodes in which the fleet-blind rule collapses the stock.
+  - A learner would see that signal in about 2% of episodes, so r = 0.3 gives a noisier learning problem, not a better one.
+- **σ = 0.02 for the noise scenario.**
+  - Criterion 7 found no qualifying σ. Noise up to 0.02 didn't lower the best constant charge's return; it went from −1.04 at σ = 0 to −0.84 at 0.02.
+  - The reason: the zero floor on requests turns symmetric noise into extra expected catch near a harvester's shut-off charge.
+  - 0.02 is the largest value tried. Criterion 2 still holds there, and noise lowers the informed reference's return by 0.22. Training keeps σ = 0.
 
 ## Who writes what
 

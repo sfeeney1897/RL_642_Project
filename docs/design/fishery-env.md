@@ -66,17 +66,17 @@ The reward is `benefit - intervention_cost - depletion_penalty`, using the alrea
 | S_crit | 0.1 K | spec |
 | S_0 (training) | U[0.2 K, K] | spec |
 | Benefit | `"log"`, with a `"linear"` variant | spec |
-| K | 1.0 | placeholder |
-| r | 0.5 | placeholder |
-| tau_max | 2.0 | placeholder |
-| c | 0.05 | placeholder |
-| λ | 1.0 | placeholder |
-| σ | 0.0 (robustness runs set it) | placeholder |
-| `fleet_change_prob` | 0.5 | placeholder (added 2026-11-22) |
-| `fleet_change_window` | [50, 150) | placeholder (added 2026-11-22) |
-| `fleet_turnover` | 0.5 | placeholder (added 2026-11-22) |
+| K | 1.0 | first try, kept by the pilots (K = 1 normalizes the units) |
+| r | 0.5 | pilots (2026-11-25): today's value passed every criterion |
+| tau_max | **3.0** | pilots (2026-11-25): 2.0 failed criterion 5 (77.5% of `AGGRESSIVE_HEAVY` episodes recovered at full charge, against 80%) |
+| c | 0.05 | pilots: today's value passed |
+| λ | 1.0 | pilots: today's value passed |
+| σ | 0.0 in training; 0.02 in the noise scenario (`fishery.config.NOISE_SIGMA`) | Claude's call: criterion 7 found no qualifying σ |
+| `fleet_change_prob` | 0.5 | pilots: today's value passed (added 2026-11-22) |
+| `fleet_change_window` | [50, 150) | first try, kept by the pilots (added 2026-11-22) |
+| `fleet_turnover` | 0.5 | pilots: today's value passed (added 2026-11-22) |
 
-The placeholders are Claude's first-try values, chosen so the validation conditions hold. With r = 0.5, the maximum sustainable catch is rK/4 = 0.125 per step. The training population's expected demand is about 0.30 at tau = 0, so the stock depletes without a charge. At tau_max it is about 0.01, so the stock can recover from 0.2 K. Pilot runs on Sun Nov 22 replace these values, and the report must say how.
+These are the `FisheryConfig` defaults. The pilot sweep on 2026-11-25 set them by the rule in `docs/design/fleet-changes-and-pilots.md`. `pilots/results/chosen.json` has the search space, the trial count and the reason for each value, and that doc's "Results" section summarizes them. With r = 0.5, the largest sustainable catch is rK/4 = 0.125 per step. Expected total demand is about 0.30 at tau = 0 (0.42 for `AGGRESSIVE_HEAVY`), so the stock depletes without a charge. At tau_max = 3 it's 0.0011 (0.0033), so the stock can recover from 0.2 K.
 
 ## Populations
 

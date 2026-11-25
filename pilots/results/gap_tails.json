@@ -1,0 +1,42 @@
+{
+  "created": "2026-11-25T17:58:06",
+  "command": "python -m pilots.gap_tails --episodes 400",
+  "seeds": "0-399",
+  "tau_max": 3.0,
+  "rows": [
+    {
+      "growth_rate": 0.3,
+      "return_mean_informed": 4.488439199102482,
+      "return_mean_fleet_blind": 3.206861392922482,
+      "gap_mean": 1.2815778061799994,
+      "gap_se": 0.47685105184485377,
+      "gap_quantiles": {
+        "0.1": -0.0074705828396462335,
+        "0.5": 0.02608571909431623,
+        "0.9": 0.21961535161623535,
+        "0.99": 76.19346772574742
+      },
+      "gap_max": 84.21967108156836,
+      "share_gap_above_0.5": 0.0175,
+      "depletion_informed": 0.0,
+      "depletion_fleet_blind": 0.0175
+    },
+    {
+      "growth_rate": 0.5,
+      "return_mean_informed": 8.700895517213892,
+      "return_mean_fleet_blind": 8.57927622867973,
+      "gap_mean": 0.12161928853416143,
+      "gap_se": 0.0071610864691965355,
+      "gap_quantiles": {
+        "0.1": 0.0029483044514636357,
+        "0.5": 0.07192239664794986,
+        "0.9": 0.2961389397603393,
+        "0.99": 0.6678871205586612
+      },
+      "gap_max": 0.8971562644602322,
+      "share_gap_above_0.5": 0.03,
+      "depletion_informed": 0.0,
+      "depletion_fleet_blind": 0.0
+    }
+  ]
+}

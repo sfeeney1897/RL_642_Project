@@ -50,7 +50,19 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 N_CONSTANTS = 17  # the constant-charge grid: tau = k * tau_max / 16 for k = 0 .. 16
 RECOVERY_START = 0.2  # S_0 / K in the recovery checks (criteria 1 and 5)
 
-BASELINE = FisheryConfig()  # today's values, before the pilots change any default
+# Today's values: where the 2026-11-25 sweep started, before the pilots changed any default.
+# Pinned (not FisheryConfig()) so a rerun reproduces that sweep after the defaults change.
+BASELINE = FisheryConfig(
+    carrying_capacity=1.0,
+    growth_rate=0.5,
+    tau_max=2.0,
+    intervention_cost=0.05,
+    depletion_penalty=1.0,
+    noise_sigma=0.0,
+    fleet_change_prob=0.5,
+    fleet_change_window=(50, 150),
+    fleet_turnover=0.5,
+)
 
 SEARCH = {  # each value tried; today's value is BASELINE's and is always in the list
     "tau_max": (2.0, 3.0, 4.0),
