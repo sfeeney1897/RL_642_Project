@@ -1,6 +1,8 @@
-"""Tests for fishery/controllers.py: the informed escapement reference.
+"""Tests for fishery/controllers.py: the informed escapement reference, the constant
+charge and the fleet-blind rule.
 
-Claude wrote these tests (plan Task 3); Ahad writes the controller logic.
+Claude wrote these tests: the informed reference's in plan Task 3, and the others on
+2026-11-25. Ahad wrote the informed reference's logic.
 """
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ import numpy as np
 import pytest
 
 from fishery import ORDINARY, FisheryConfig, FisheryEnv, PopulationSpec, dynamics
-from fishery.controllers import InformedEscapement
+from fishery.controllers import ConstantCharge, FleetBlindEscapement, InformedEscapement
 
 # tau_max is pinned so that the pilot runs changing the defaults can't silently move
 # these cases out of the regime they test.
@@ -174,3 +176,84 @@ def test_frozen_recaptures_the_fleet_at_each_episode_start():
         np.testing.assert_array_equal(u, informed.predict(obs)[0], err_msg=f"seed {seed}")
         actions.append(u[0])
     assert len(set(actions)) == 3  # different fleets, so keeping an old one would fail
+
+
+# --- ConstantCharge and FleetBlindEscapement (Claude, 2026-11-25) -----------------------------
+
+
+@pytest.mark.parametrize("tau, u", [(0.0, -1.0), (0.5, -0.5), (1.0, 0.0), (2.0, 1.0)])
+def test_constant_charge_sends_the_matching_action(tau, u):
+    env = FisheryEnv(CFG)
+    action, state = ConstantCharge(env, tau).predict(obs_with_stock(env, 0, 0.7), episode_start=START)
+    assert action.shape == (1,) and action.dtype == np.float32 and state is None
+    assert action[0] == pytest.approx(u)
+    assert charge_of(action) == pytest.approx(tau, abs=1e-6)
+
+
+@pytest.mark.parametrize("tau", [-0.01, 2.01])
+def test_constant_charge_rejects_charges_outside_the_range(tau):
+    with pytest.raises(ValueError):
+        ConstantCharge(FisheryEnv(CFG), tau)
+
+
+def test_constant_charge_returns_a_fresh_action_each_call():
+    # A caller that changes a returned action in place must not change the next one.
+    controller = ConstantCharge(FisheryEnv(CFG), 1.0)
+    first = controller.predict(None)[0]
+    first[0] = 0.9
+    assert controller.predict(None)[0][0] == pytest.approx(0.0)
+
+
+def test_fleet_blind_assumes_the_specs_average_fleet():
+    # TRAINING with N = 8 expects 6 ordinary harvesters at their range midpoints (0.03, 0.045)
+    # and 2 aggressive ones at (0.06, 0.03). Each type is one weighted entry.
+    blind = FleetBlindEscapement(FisheryEnv(CFG))
+    np.testing.assert_allclose(blind.assumed_a, [6 * 0.03, 2 * 0.06])
+    np.testing.assert_allclose(blind.assumed_b, [6 * 0.045, 2 * 0.03])
+    ordinary_only = PopulationSpec("ordinary_only", (ORDINARY,), (1.0,))
+    only = FleetBlindEscapement(FisheryEnv(CFG), spec=ordinary_only)
+    np.testing.assert_allclose(only.assumed_a, [8 * 0.03])
+    np.testing.assert_allclose(only.assumed_b, [8 * 0.045])
+
+
+def test_fleet_blind_returns_a_valid_action():
+    env = FisheryEnv(CFG)
+    blind = FleetBlindEscapement(env)
+    for stock_frac in (0.0, 0.3, 0.7, 1.0):
+        action, state = blind.predict(obs_with_stock(env, 0, stock_frac), episode_start=START)
+        assert action.shape == (1,) and action.dtype == np.float32 and state is None
+        assert env.action_space.contains(action)
+
+
+def test_fleet_blind_ignores_the_episodes_fleet():
+    env = FisheryEnv(CFG)
+    blind, informed = FleetBlindEscapement(env), InformedEscapement(env)
+    blind_actions, informed_actions = set(), set()
+    for seed in range(5):
+        obs = obs_with_stock(env, seed, 0.7)  # each seed draws a different fleet
+        blind_actions.add(float(blind.predict(obs)[0][0]))
+        informed_actions.add(float(informed.predict(obs)[0][0]))
+    assert len(informed_actions) > 1  # the fleets really differ ...
+    assert len(blind_actions) == 1  # ... and the fleet-blind rule doesn't notice
+
+
+def test_fleet_blind_matches_informed_when_the_fleet_is_the_average_one():
+    # Give the env exactly the fleet the rule assumes. Knowing the fleet and assuming it are
+    # then the same, so both rules see the same catch curve and pick the same charge.
+    env = FisheryEnv(CFG)
+    env.reset(seed=0)
+    env.replace_harvesters(
+        range(8), [0.03] * 6 + [0.06] * 2, [0.045] * 6 + [0.03] * 2, ["ordinary"] * 6 + ["aggressive"] * 2
+    )
+    blind, informed = FleetBlindEscapement(env), InformedEscapement(env)
+    a, b = env.population_params
+    obs = np.zeros(1 + 2 * env.history_len, dtype=np.float32)  # both rules read only obs[0]
+    for S in np.linspace(0.0, 1.0, 41):
+        np.testing.assert_allclose(
+            blind._catch_on_grid(S, blind.assumed_a, blind.assumed_b),
+            informed._catch_on_grid(S, a, b),
+            rtol=0,
+            atol=1e-12,
+        )
+        obs[0] = S
+        assert charge_of(blind.predict(obs)[0]) == pytest.approx(charge_of(informed.predict(obs)[0]), abs=1e-6)

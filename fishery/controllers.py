@@ -1,14 +1,15 @@
-"""Controllers that set the charge. For now this is the informed escapement reference;
-Tuesday's baselines will go here too.
+"""Controllers that set the charge: the informed escapement reference, the fleet-blind
+rule used by the pilot runs, and the constant charge. The other baselines go here too.
 
 Every controller has the same call shape as an SB3 model, so evaluation code can run a
 trained governor and a baseline the same way:
 
     action, state = controller.predict(obs, state=None, episode_start=None, deterministic=True)
 
-Design: docs/design/fleet-changes-and-pilots.md ("The informed reference").
-AI use: Claude Code wrote the class layout, __init__ and the docstrings; Ahad wrote the
-method bodies.
+Design: docs/design/fleet-changes-and-pilots.md ("The informed reference", "Controllers").
+AI use: for InformedEscapement, Claude Code wrote the class layout, __init__ and the
+docstrings, and Ahad wrote the method bodies. Claude Code wrote ConstantCharge and
+FleetBlindEscapement (2026-11-25).
 """
 
 from __future__ import annotations
@@ -16,6 +17,35 @@ from __future__ import annotations
 import numpy as np
 
 from fishery import dynamics
+from fishery.populations import TRAINING, PopulationSpec
+
+
+def _action_from_charge(tau: float, tau_max: float) -> np.ndarray:
+    """The env action for charge tau: the inverse of dynamics.charge_from_action."""
+    u = float(np.clip(2.0 * tau / tau_max - 1.0, -1.0, 1.0))
+    return np.array([u], dtype=np.float32)
+
+
+class ConstantCharge:
+    """The same charge on every step.
+
+    ConstantCharge(env, 0.0) is the no-intervention baseline. The constant-charge
+    baseline is this class with a tuned tau.
+
+    Args:
+        env: the Fishery env, wrapped or not. Only env.unwrapped.config.tau_max is used.
+        tau: the charge, in [0, tau_max].
+    """
+
+    def __init__(self, env, tau: float):
+        tau_max = env.unwrapped.config.tau_max
+        if not 0.0 <= tau <= tau_max:
+            raise ValueError(f"tau must be in [0, {tau_max}], got {tau}")
+        self.tau = float(tau)
+        self._action = _action_from_charge(self.tau, tau_max)
+
+    def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
+        return self._action.copy(), None
 
 
 class InformedEscapement:
@@ -129,3 +159,39 @@ class InformedEscapement:
         tau_max = float(self._taus[-1])
         u = float(np.clip(2.0 * tau / tau_max - 1.0, -1.0, 1.0))
         return np.array([u], dtype=np.float32), None
+
+
+class FleetBlindEscapement(InformedEscapement):
+    """The informed reference's escapement rule without knowledge of the fleet. It
+    assumes the average fleet of a population spec, never the episode's real one.
+
+    In the assumed fleet, each type sits at the midpoint of its a and b ranges and is
+    weighted by its expected count, n * proportion. For TRAINING with n = 8 that's 6
+    ordinary and 2 aggressive harvesters. The rule reads only S from the observation, so
+    it is a stock-dependent rule with nothing to tune. Its gap to InformedEscapement is
+    what knowing the hidden fleet is worth (criterion 2b in
+    docs/design/fleet-changes-and-pilots.md).
+
+    Args:
+        env: the Fishery env. Only env.unwrapped.config is used, never
+            population_params.
+        spec: the population it assumes. The default is TRAINING, even when it runs on a
+            shifted population: like a governor trained on the training mix, it knows
+            only that mix.
+        target_frac, grid_size: as in InformedEscapement.
+    """
+
+    def __init__(self, env, spec: PopulationSpec = TRAINING, target_frac: float = 0.5, grid_size: int = 201):
+        super().__init__(env, target_frac=target_frac, grid_size=grid_size, frozen=False)
+        weights = env.unwrapped.config.n_harvesters * np.asarray(spec.proportions, dtype=float)
+        a_mid = np.array([0.5 * (t.a_range[0] + t.a_range[1]) for t in spec.types])
+        b_mid = np.array([0.5 * (t.b_range[0] + t.b_range[1]) for t in spec.types])
+        # For w >= 0, w * max(0, a - b tau) = max(0, w a - w b tau). So one "harvester"
+        # per type with (w a, w b) requests as much in total as w copies of (a, b).
+        self.assumed_a = weights * a_mid
+        self.assumed_b = weights * b_mid
+
+    def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
+        S = float(np.asarray(obs).reshape(-1)[0]) * self._K
+        tau = self._choose_charge(S, self.assumed_a, self.assumed_b)
+        return _action_from_charge(tau, self._tau_max), None
