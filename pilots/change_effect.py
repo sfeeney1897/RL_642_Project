@@ -24,8 +24,9 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from fishery import AGGRESSIVE, TRAINING, FisheryConfig, FisheryEnv, PopulationSpec
+from fishery import TRAINING, FisheryConfig
 from fishery.controllers import ConstantCharge, FleetBlindEscapement, InformedEscapement
+from fishery.scenarios import ENTRY_STEP, ENTRY_TURNOVER, make_env
 from pilots.run_pilots import REPO_ROOT, mean_se, run, summarize
 
 PROBS = (0.0, 0.5, 1.0)
@@ -44,9 +45,6 @@ TURNOVER_KEYS = (
     "frozen_gap",
     "frozen_gap_se",
 )
-AGGRESSIVE_ONLY = PopulationSpec("aggressive_only", (AGGRESSIVE,), (1.0,))
-ENTRY_STEP = 100
-ENTRY_TURNOVER = 0.5
 
 
 def _strict(x):
@@ -72,11 +70,7 @@ def random_turnover(episodes: int, workers: int = 3) -> dict:
 
 
 def aggressive_entry(episodes: int, best_constant_tau: float) -> dict:
-    config = dataclasses.replace(
-        FisheryConfig(), fleet_change_prob=1.0, fleet_turnover=ENTRY_TURNOVER,
-        fleet_change_window=(ENTRY_STEP, ENTRY_STEP + 1),
-    )
-    env = FisheryEnv(config=config, population=TRAINING, change_population=AGGRESSIVE_ONLY)
+    env = make_env("aggressive_entry")  # fishery/scenarios.py
     seeds = range(episodes)
     runs = {
         "informed": run(env, InformedEscapement(env), seeds),
