@@ -1,7 +1,7 @@
 {
-  "created": "2026-11-25T17:53:14",
+  "created": "2026-11-25T18:20:54",
   "git": {
-    "commit": "1d54224a3be8ac479d88450634c52a6d856e550c",
+    "commit": "bfd3e4164af5394071a4517f9bc3b30f0d2b33ba",
     "dirty": false
   },
   "design": "docs/design/fleet-changes-and-pilots.md (Criteria, Search)",
@@ -13,7 +13,7 @@
     "rows_in_criteria_csv": 22,
     "runs_per_configuration": "25 controller runs of `episodes` episodes each (see summarize)"
   },
-  "runtime_seconds": 166.3,
+  "runtime_seconds": 236.9,
   "search_space": {
     "tau_max": [
       2.0,
@@ -104,7 +104,7 @@
     "tau_max": {
       "today": 2.0,
       "value": 3.0,
-      "reason": "today's value 2.0 fails a gate; of the passing values [3.0, 4.0], 3.0 has the largest fleet gap (0.112)",
+      "reason": "today's value 2.0 fails a gate; of the passing values [3.0, 4.0], 3.0 has the largest fleet gap (0.113)",
       "passed": [
         3.0,
         4.0
@@ -171,7 +171,18 @@
     "value": null,
     "reason": "no sigma tried lowered the best constant's return by >= 1.0 while criterion 2 held",
     "passed": [],
-    "ok": false
+    "ok": false,
+    "fallback": {
+      "value": 0.02,
+      "reason": "fallback: the largest sigma tried at which criterion 2 still holds",
+      "passed": [
+        0.005,
+        0.01,
+        0.02
+      ],
+      "ok": true
+    },
+    "used": 0.02
   },
   "kept_as_first_tries": {
     "carrying_capacity": "K = 1 normalizes the units",
@@ -224,24 +235,24 @@
       "return_se_best_constant": 0.10627063811732074,
       "return_mean_hindsight_constant": 5.597540894014372,
       "return_se_hindsight_constant": 0.11914184156940857,
-      "return_mean_informed": 8.662175387821174,
-      "return_se_informed": 0.04177664712897921,
+      "return_mean_informed": 8.662789379454992,
+      "return_se_informed": 0.0417677405438176,
       "return_mean_frozen": 8.648301639907322,
       "return_se_frozen": 0.04216266811157835,
       "return_mean_fleet_blind": 8.550194182315671,
       "return_se_fleet_blind": 0.04473724899415438,
-      "return_mean_informed_shift": 7.774410201428084,
-      "return_se_informed_shift": 0.03157214199994721,
+      "return_mean_informed_shift": 7.774862298005377,
+      "return_se_informed_shift": 0.031581588376227133,
       "return_mean_fleet_blind_shift": 3.1206208795910286,
       "return_se_fleet_blind_shift": 1.304423814410906,
-      "adapt_gap": 9.707036588934823,
-      "adapt_gap_se": 0.14193770236084063,
-      "fleet_gap": 0.1119812055055016,
-      "fleet_gap_se": 0.009388146130717574,
-      "fleet_gap_shift": 4.653789321837055,
-      "fleet_gap_shift_se": 1.2911870209333944,
-      "informed_benefit": 9.597945555003466,
-      "informed_cost": 0.9357701671822931,
+      "adapt_gap": 9.707650580568641,
+      "adapt_gap_se": 0.14192774407358308,
+      "fleet_gap": 0.1125951971393206,
+      "fleet_gap_se": 0.009392908460775036,
+      "fleet_gap_shift": 4.654241418414349,
+      "fleet_gap_shift_se": 1.291188969543441,
+      "informed_benefit": 9.598201213913798,
+      "informed_cost": 0.9354118344588058,
       "depletion_no_charge": 1.0,
       "recovery_full_charge": 1.0,
       "recovery_aggressive_heavy": 1.0,
@@ -251,12 +262,13 @@
       "depletion_informed_shift": 0.0,
       "depletion_fleet_blind_shift": 0.05,
       "change_episodes": 90,
+      "jump_skipped": 0,
       "jump_share": 0.23333333333333334,
-      "frozen_gap": 0.030830550919669727,
-      "frozen_gap_se": 0.005903295791647846,
+      "frozen_gap": 0.032194976772600886,
+      "frozen_gap_se": 0.006080073980156453,
       "movement_early": 0.05793552605386235,
-      "movement_late": 0.009150416979488606,
-      "settled_spread": 0.2631503548049256
+      "movement_late": 0.007888333655816194,
+      "settled_spread": 0.26290250516649766
     }
   }
 }
