@@ -42,9 +42,13 @@ class FisheryConfig:
     max_steps: int = 200  # episodes are truncated here (spec)
     initial_stock_range: tuple[float, float] = (0.2, 1.0)  # S_0 ~ U[0.2 K, K], fractions of K (spec)
     # One unannounced fleet change per episode at most (docs/design/fleet-changes-and-pilots.md).
-    fleet_change_prob: float = 0.5  # chance that an episode has a change (PILOT: passes; chosen.json)
+    # Training uses a fixed fleet, as in the proposal (Claude's call after the pilots,
+    # 2026-11-25). The sweep's rule kept 0.5, but random turnover had no measurable effect on
+    # any controller that reads the stock (pilots/results/change_effect.json). Evaluation
+    # scenarios turn changes on, for example aggressive entry.
+    fleet_change_prob: float = 0.0  # chance that an episode has a change (PILOT, overridden; chosen.json)
     fleet_change_window: tuple[int, int] = (50, 150)  # change step drawn from [lo, hi) (FIRST TRY)
-    fleet_turnover: float = 0.5  # each harvester's chance of leaving at the change (PILOT: passes; chosen.json)
+    fleet_turnover: float = 0.5  # each harvester's chance of leaving when changes are on (PILOT; chosen.json)
 
     def __post_init__(self):
         low, high = self.initial_stock_range

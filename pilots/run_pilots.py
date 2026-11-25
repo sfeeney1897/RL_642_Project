@@ -76,6 +76,20 @@ STAGE_1 = ("tau_max",)
 STAGE_2 = ("intervention_cost", "depletion_penalty", "growth_rate", "fleet_turnover", "fleet_change_prob")
 SIGMAS = (0.0, 0.005, 0.01, 0.02)  # for the noise condition only; training keeps sigma = 0
 
+# Design decisions made after the sweep, which replace the rule's value for a parameter.
+# They're applied before stage 3, so the confirmation and sigma runs use the config that's
+# actually used, and chosen.json records the rule's value next to each override.
+OVERRIDES: dict[str, tuple[object, str]] = {
+    "fleet_change_prob": (
+        0.0,
+        "Claude's call after the sweep (2026-11-25): train on a fixed fleet, as in the proposal. "
+        "On the same seeds, random turnover left every controller that reads the stock unchanged "
+        "(informed 8.663 vs 8.663, fleet gap 0.111 vs 0.113, cost of ignoring a change 0.03). "
+        "A systematic change does matter (aggressive entry: ignoring it costs 0.93), so that is an "
+        "evaluation scenario instead. Evidence: pilots/results/change_effect.json.",
+    ),
+}
+
 KEPT_AS_FIRST_TRIES = {
     "carrying_capacity": "K = 1 normalizes the units",
     "harvester (a, b) ranges": "fishery/populations.py ORDINARY and AGGRESSIVE",
@@ -268,6 +282,7 @@ def sweep(
     stage_1: Sequence[str] = STAGE_1,
     stage_2: Sequence[str] = STAGE_2,
     sigmas: Sequence[float] = SIGMAS,
+    overrides: dict | None = None,
     log: Callable = print,
 ) -> dict:
     """The three-stage search. Returns the rows tried, the decisions, the final config,
@@ -290,6 +305,12 @@ def sweep(
             log(f"  {p} = {decisions[p].value}: {decisions[p].reason}")
         center = dataclasses.replace(center, **chosen)
 
+    overrides = OVERRIDES if overrides is None else overrides
+    by_rule = center
+    for p, (value, reason) in overrides.items():
+        log(f"  override {p}: {getattr(by_rule, p)} -> {value} ({reason[:60]}...)")
+    center = dataclasses.replace(by_rule, **{p: value for p, (value, _) in overrides.items()})
+
     log("stage 3: confirmation and sigma")
     final = dataclasses.replace(center, noise_sigma=0.0)
     sigma_configs = [dataclasses.replace(final, noise_sigma=s) for s in sigmas]
@@ -311,6 +332,8 @@ def sweep(
         "sigmas": tuple(sigmas),
         "rows": rows,
         "decisions": decisions,
+        "final_by_rule": by_rule,
+        "overrides": overrides,
         "final": final,
         "confirmation": confirmation,
         "sigma": sigma_choice,
@@ -406,7 +429,12 @@ def write_outputs(result: dict, out: Path, episodes: int, seconds: float, git: d
             "used": result["sigma_used"],  # fishery.config.NOISE_SIGMA must equal this
         },
         "kept_as_first_tries": KEPT_AS_FIRST_TRIES,
-        "final_config": {k: _json_value(v) for k, v in dataclasses.asdict(result["final"]).items()},
+        "final_config_by_rule": {k: _json_value(v) for k, v in dataclasses.asdict(result["final_by_rule"]).items()},
+        "overrides": {
+            p: {"value": value, "rule_value": getattr(result["final_by_rule"], p), "reason": reason}
+            for p, (value, reason) in result["overrides"].items()
+        },
+        "final_config": {k: _json_value(v) for k, v in dataclasses.asdict(result["final"]).items()},  # used
         "confirmation": {
             "passes": criteria.passes(result["confirmation"]),
             "gates": criteria.evaluate(result["confirmation"]),

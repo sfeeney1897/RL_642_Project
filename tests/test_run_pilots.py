@@ -73,7 +73,7 @@ def test_a_tiny_sweep_runs_end_to_end_and_writes_its_outputs(tmp_path):
     search = {"tau_max": (2.0, 3.0), "growth_rate": (0.5, 0.8)}
     result = sweep(
         episodes=2, workers=1, search=search, stage_1=("tau_max",), stage_2=("growth_rate",),
-        sigmas=(0.0, 0.01), log=lambda msg: None,
+        sigmas=(0.0, 0.01), overrides={}, log=lambda msg: None,
     )
     final = result["final"]
     assert set(result["decisions"]) == {"tau_max", "growth_rate"}
@@ -132,7 +132,8 @@ def test_the_search_centers_stage_2_on_stage_1s_choice_and_combines_the_choices(
     monkeypatch.setattr(run_pilots, "summarize", counting_summary)  # workers=1 runs in this process
     result = sweep(
         episodes=2, workers=1, search={"tau_max": (2.0, 3.0, 4.0), "growth_rate": (0.3, 0.5, 0.8)},
-        stage_1=("tau_max",), stage_2=("growth_rate",), sigmas=(0.0, 0.005, 0.01, 0.02), log=lambda msg: None,
+        stage_1=("tau_max",), stage_2=("growth_rate",), sigmas=(0.0, 0.005, 0.01, 0.02), overrides={},
+        log=lambda msg: None,
     )
     tau_max, growth = result["decisions"]["tau_max"], result["decisions"]["growth_rate"]
     # Today's tau_max (2) fails criterion 5, so the passing value with the larger gap wins.
@@ -173,8 +174,38 @@ def test_the_sweep_falls_back_when_no_sigma_qualifies(monkeypatch):
     monkeypatch.setattr(run_pilots, "summarize", no_noise_effect)
     result = sweep(
         episodes=2, workers=1, search={"tau_max": (3.0,), "growth_rate": (0.5,)},
-        stage_1=("tau_max",), stage_2=("growth_rate",), sigmas=(0.0, 0.005, 0.01, 0.02), log=lambda msg: None,
+        stage_1=("tau_max",), stage_2=("growth_rate",), sigmas=(0.0, 0.005, 0.01, 0.02), overrides={},
+        log=lambda msg: None,
     )
     assert result["sigma"].value is None and not result["sigma"].ok
     assert result["sigma_fallback"].value == 0.01
     assert result["sigma_used"] == 0.01
+
+
+def test_overrides_replace_the_rules_value_before_stage_3_and_are_recorded(monkeypatch, tmp_path):
+    seen = []
+
+    def recording(config, episodes):
+        seen.append(config)
+        s = fake_summary(config, episodes)
+        for name in RETURN_NAMES:  # write_outputs reads every controller's return
+            s.setdefault(f"return_mean_{name}", 0.0)
+            s.setdefault(f"return_se_{name}", 0.0)
+        return s
+
+    monkeypatch.setattr(run_pilots, "summarize", recording)
+    result = sweep(
+        episodes=2, workers=1, search={"tau_max": (3.0,), "fleet_change_prob": (0.5, 1.0)},
+        stage_1=("tau_max",), stage_2=("fleet_change_prob",), sigmas=(0.0, 0.01),
+        overrides={"fleet_change_prob": (0.0, "a reason")}, log=lambda msg: None,
+    )
+    assert result["final_by_rule"].fleet_change_prob == 0.5  # today's value passes, so the rule keeps it
+    assert result["final"].fleet_change_prob == 0.0  # the override
+    # The confirmation and the sigma runs use the overridden config.
+    stage_3 = [r["config"] for r in result["rows"] if r["stage"] == 3]
+    assert {c.fleet_change_prob for c in stage_3} == {0.0}
+    write_outputs(result, tmp_path, episodes=2, seconds=1.0, git={"commit": None, "dirty": None})
+    chosen = json.loads((tmp_path / "chosen.json").read_text())
+    assert chosen["overrides"]["fleet_change_prob"] == {"value": 0.0, "rule_value": 0.5, "reason": "a reason"}
+    assert chosen["final_config"]["fleet_change_prob"] == 0.0
+    assert chosen["final_config_by_rule"]["fleet_change_prob"] == 0.5

@@ -80,9 +80,12 @@ def test_bookkeeping_every_step():
         each step's stock == the previous step's next_stock (S_0 for the first step)
     Compare floats with a tolerance, except harvests <= requests.
     """
-    cfg = FisheryConfig(noise_sigma=0.01)
+    cfg = FisheryConfig(noise_sigma=0.01, fleet_change_prob=1.0)
     env = FisheryEnv(config=cfg, population=TRAINING)
     _, reset_info = env.reset(seed=0)
+    # Changes are off by default since 2026-11-25, so ask for one, so the bookkeeping is
+    # also checked across a fleet change.
+    assert reset_info["fleet_change_step"] is not None
     # A separate generator for the actions, so they never touch the env's own draws.
     rng = np.random.default_rng(0)
     tol = 1e-9

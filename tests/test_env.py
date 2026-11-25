@@ -84,9 +84,9 @@ def test_config_rejects_out_of_range_values(field, value):
 
 
 def test_fleet_change_defaults():
-    # Placeholders until the pilot runs set them (docs/design/fleet-changes-and-pilots.md).
+    # Set by the pilots (pilots/results/chosen.json). Training has no changes (2026-11-25).
     cfg = FisheryConfig()
-    assert cfg.fleet_change_prob == 0.5
+    assert cfg.fleet_change_prob == 0.0
     assert cfg.fleet_change_window == (50, 150)
     assert cfg.fleet_turnover == 0.5
 
@@ -105,8 +105,9 @@ def test_fleet_change_defaults():
     ],
 )
 def test_config_rejects_bad_fleet_change_settings(field, value):
+    # Changes on, so the window must also fit in the episode (training's default is off).
     with pytest.raises(ValueError):
-        FisheryConfig(**{field: value})
+        FisheryConfig(**{"fleet_change_prob": 0.5, field: value})
 
 
 def test_population_specs_validate():
@@ -536,6 +537,6 @@ def test_short_episodes_are_valid_when_fleet_changes_are_off():
     # The change window has to fit in the episode only when a change can happen (PR #3 review).
     assert FisheryConfig(max_steps=100, fleet_change_prob=0.0).max_steps == 100
     with pytest.raises(ValueError, match="fleet_change_window"):
-        FisheryConfig(max_steps=100)  # changes are on, and the default window ends at 150
+        FisheryConfig(max_steps=100, fleet_change_prob=0.5)  # changes on; the default window ends at 150
     with pytest.raises(ValueError, match="fleet_change_window"):
         FisheryConfig(fleet_change_prob=0.0, fleet_change_window=(150, 50))  # still malformed
