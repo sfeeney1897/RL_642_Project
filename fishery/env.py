@@ -286,6 +286,13 @@ class FisheryEnv(gym.Env):
         H, h = dynamics.catch_and_allocate(q, stock, cfg.epsilon)
         X = stock - H
         next_stock = float(dynamics.regrowth(X, cfg.growth_rate, cfg.carrying_capacity))
+        if cfg.growth_noise_sigma > 0:
+            # A recruitment shock, as in Reed (1979): regrowth times a mean-one lognormal
+            # factor, capped at K. It's drawn every step, whatever the action, and only when
+            # the shock is on, so training's random stream is unchanged (Claude, 2026-11-25).
+            s = cfg.growth_noise_sigma
+            shock = float(np.exp(self.np_random.normal(-0.5 * s * s, s)))
+            next_stock = min(cfg.carrying_capacity, next_stock * shock)
         benefit, intervention_cost, depletion_penalty = dynamics.reward_terms(
             h, tau, next_stock, cfg
         )

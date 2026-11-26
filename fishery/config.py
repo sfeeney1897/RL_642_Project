@@ -23,6 +23,12 @@ from numbers import Integral
 # docs/design/fleet-changes-and-pilots.md ("Results").
 NOISE_SIGMA = 0.02
 
+# The recruitment-shock size for the recruitment_shocks scenario. This is Claude's call
+# (2026-11-25), and a moderate first try. Tested on 100 episodes, it makes the charge adjust
+# every season, while the tuned stock rule and the informed reference stay close (7.99 and 8.01).
+# Larger shocks hurt the adaptive rule sharply (3.26 at 0.3). Training keeps 0.
+RECRUITMENT_SIGMA = 0.2
+
 
 @dataclass(frozen=True)
 class FisheryConfig:
@@ -38,6 +44,10 @@ class FisheryConfig:
     intervention_cost: float = 0.05  # c (PILOT: today's value passes every gate; chosen.json)
     depletion_penalty: float = 1.0  # lambda (PILOT: today's value passes every gate; chosen.json)
     noise_sigma: float = 0.0  # sigma; 0 in training. The noise scenario uses NOISE_SIGMA below.
+    # Environmental shocks to recruitment, as in Reed (1979): each season's regrowth is multiplied
+    # by a mean-one lognormal factor with this log-sd (capped at K). 0 in training; the
+    # recruitment_shocks scenario uses RECRUITMENT_SIGMA. Added by Claude on 2026-11-25.
+    growth_noise_sigma: float = 0.0
     benefit: str = "log"  # "log" (spec) or "linear" (the spec's linear-benefit variant)
     max_steps: int = 200  # episodes are truncated here (spec)
     initial_stock_range: tuple[float, float] = (0.2, 1.0)  # S_0 ~ U[0.2 K, K], fractions of K (spec)
@@ -64,6 +74,7 @@ class FisheryConfig:
             (self.intervention_cost >= 0, "intervention_cost must be non-negative"),
             (self.depletion_penalty >= 0, "depletion_penalty must be non-negative"),
             (self.noise_sigma >= 0, "noise_sigma must be non-negative"),
+            (self.growth_noise_sigma >= 0, "growth_noise_sigma must be non-negative"),
             (self.benefit in ("log", "linear"), "benefit must be 'log' or 'linear'"),
             (self.max_steps >= 1, "max_steps must be at least 1"),
             (0 <= low <= high <= 1, "initial_stock_range must satisfy 0 <= low <= high <= 1 (fractions of K)"),

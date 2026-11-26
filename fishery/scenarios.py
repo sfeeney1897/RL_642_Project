@@ -13,7 +13,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass, field
 
-from fishery.config import NOISE_SIGMA, FisheryConfig
+from fishery.config import NOISE_SIGMA, RECRUITMENT_SIGMA, FisheryConfig
 from fishery.env import FisheryEnv
 from fishery.populations import AGGRESSIVE_HEAVY, AGGRESSIVE_ONLY, MIXED_50, TRAINING, PopulationSpec
 
@@ -54,6 +54,12 @@ SCENARIOS: dict[str, Scenario] = {
             overrides={"initial_stock_range": (0.1, 0.2)},
         ),
         Scenario("noise", f"demand noise sigma = {NOISE_SIGMA}", overrides={"noise_sigma": NOISE_SIGMA}),
+        Scenario(
+            "recruitment_shocks",
+            f"each season's regrowth is multiplied by a random factor with mean 1 (log-sd {RECRUITMENT_SIGMA}), "
+            "as in Reed's stochastic model",
+            overrides={"growth_noise_sigma": RECRUITMENT_SIGMA},
+        ),
         Scenario(
             "aggressive_entry",
             f"at step {ENTRY_STEP}, each harvester leaves with probability {ENTRY_TURNOVER} "

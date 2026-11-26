@@ -540,3 +540,47 @@ def test_short_episodes_are_valid_when_fleet_changes_are_off():
         FisheryConfig(max_steps=100, fleet_change_prob=0.5)  # changes on; the default window ends at 150
     with pytest.raises(ValueError, match="fleet_change_window"):
         FisheryConfig(fleet_change_prob=0.0, fleet_change_window=(150, 50))  # still malformed
+
+
+# --- Recruitment shocks (Claude, 2026-11-25) --------------------------------------------------
+
+
+def test_config_rejects_negative_recruitment_shocks():
+    with pytest.raises(ValueError):
+        FisheryConfig(growth_noise_sigma=-0.1)
+
+
+def test_no_shock_means_no_random_draws_while_stepping(make_env):
+    # Training keeps sigma = 0, and its random stream must not change: with no demand noise
+    # and no shocks, step() never touches the env's generator.
+    env = make_env()
+    env.reset(seed=0)
+    before = env.np_random.bit_generator.state
+    for _ in range(20):
+        env.step(np.array([0.0], dtype=np.float32))
+    assert env.np_random.bit_generator.state == before
+
+
+def test_shocks_scale_regrowth_exactly_and_ignore_the_action(make_env):
+    # Replay the env's own generator: every step's next stock must be
+    # min(K, regrowth(X) * exp(N(-sigma^2/2, sigma))), a mean-one lognormal shock, and the
+    # draws must not depend on the action.
+    import copy
+
+    from fishery.dynamics import regrowth
+
+    sigma, states = 0.2, []
+    for u in (-0.5, 0.7):  # two different action sequences on the same seed
+        env = make_env(growth_noise_sigma=sigma, fleet_change_prob=0.0)
+        env.reset(seed=1)
+        twin = copy.deepcopy(env.np_random)
+        cfg, shocks = env.config, []
+        for _ in range(200):
+            info = env.step(np.array([u], dtype=np.float32))[4]
+            shocks.append(float(np.exp(twin.normal(-0.5 * sigma**2, sigma))))
+            grown = float(regrowth(info["escapement"], cfg.growth_rate, cfg.carrying_capacity))
+            assert info["next_stock"] == pytest.approx(min(cfg.carrying_capacity, grown * shocks[-1]), rel=1e-12)
+            assert 0.0 <= info["next_stock"] <= cfg.carrying_capacity
+        assert len(set(shocks)) == 200  # a fresh shock every step
+        states.append(env.np_random.bit_generator.state)
+    assert states[0] == states[1]  # one draw a step, whatever the action

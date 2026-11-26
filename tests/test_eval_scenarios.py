@@ -37,6 +37,7 @@ def test_each_scenario_changes_only_its_own_factor():
         assert changed(name) == set() and SCENARIOS[name].population is spec
     assert changed("healthy_start") == changed("depleted_start") == {"initial_stock_range"}
     assert changed("noise") == {"noise_sigma"} and SCENARIOS["noise"].config().noise_sigma == NOISE_SIGMA
+    assert changed("recruitment_shocks") == {"growth_noise_sigma"}
     entry = SCENARIOS["aggressive_entry"].config()
     assert changed("aggressive_entry") <= set(SCENARIOS["aggressive_entry"].overrides)  # turnover 0.5 is also the default
     assert (entry.fleet_change_prob, entry.fleet_change_window, entry.fleet_turnover) == (1.0, (ENTRY_STEP, ENTRY_STEP + 1), 0.5)
