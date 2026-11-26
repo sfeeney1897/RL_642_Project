@@ -22,9 +22,14 @@ Python 3.12 virtualenv; every dependency is pinned in `requirements.txt`.
 
 Run the tests with `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`). `pytest.ini` turns NumPy RuntimeWarnings into errors, so a 0/0 in the physics fails loudly. SB3's `check_env` re-raises any `TypeError` from `reset` as "The reset() method must accept a `seed` parameter"; the real cause is the chained exception above it.
 
-Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. On Sean's Windows PC (12 cores, 2026-11-24): PPO ≈ 1,300 steps/s, RecurrentPPO ≈ 100–130 steps/s, and 4 parallel envs didn't speed RecurrentPPO up. Size RecurrentPPO step budgets and seed counts accordingly.
+Train on CPU: SB3 recommends CPU for MLP-policy PPO and warns when run on a GPU. Rough single-env CPU throughput from a smoke test (Apple Silicon): PPO ≈ 1,900 env steps/s, RecurrentPPO ≈ 200 env steps/s. In the Nov 25 PPO checks on Ahad's Mac, PPO trained at 2,100–2,800 steps/s (300,000 steps in about 2 minutes). On Sean's Windows PC (12 cores, 2026-11-24): PPO ≈ 1,300 steps/s, RecurrentPPO ≈ 100–130 steps/s, and 4 parallel envs didn't speed RecurrentPPO up. Size RecurrentPPO step budgets and seed counts accordingly.
 
 Train with `python -m training.train --algo {ppo,recurrent_ppo} --seed S --timesteps N` (options: `--set key=value` for RL hyperparameters, `--env key=value` for `FisheryConfig` overrides, `--torch-threads 1` when running seeds as parallel processes). Each run writes `runs/<algo>/<run_name>/` with `run_config.json`, TensorBoard logs, checkpoints, `model.zip` and `timing.json`. Evaluate with `evaluation.evaluate(env, model, evaluation.held_out_seeds(n))`, using `training.train.load_run` and `make_env_for_run` to rebuild a run's model and env. Held-out evaluation seeds start at 100,000. Sean also uses a conda env (`conda activate fishery`) instead of `.venv`.
+
+Pilot runs (Ahad's track; design: `docs/design/fleet-changes-and-pilots.md`; they use seeds 0–10,099):
+- `python -m pilots.run_pilots --episodes 200` runs the parameter sweep, about 3 minutes on 8 cores. It writes `pilots/results/criteria.csv`, `sweep.csv` and `chosen.json`. `BASELINE` pins the values the 2026-11-25 sweep started from, so a rerun reproduces it.
+- `python -m pilots.gap_tails --episodes 400` gives the fleet gap's per-episode distribution at r = 0.3 and 0.5, written to `gap_tails.json`.
+- `python -m pilots.ppo_check --timesteps 300000 --seeds 0 1` is criterion 6: does PPO with default settings beat the best constant charge? It writes `ppo_check.json` and trains into `runs/pilot_ppo_check/`.
 
 ## Claude Code plugins
 
@@ -56,14 +61,23 @@ Step order (symbols as in the report):
 4. Escapement `X = S − H`; regrowth `S' = X + rX(1 − X/K)`, `0 < r ≤ 1`.
 5. Reward `R = (1/N) Σ log(1 + h_i/h0) − c τ/τ_max − λ·1{S' < S_crit}`, `h0 = K/N`, `S_crit = 0.1K`. Charges are transfers, not welfare losses. A linear-benefit variant is also planned.
 
-Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode, and **hidden from the governor**.
+Defaults: N = 8, 200-step episodes, γ_G = 0.99, training `S_0 ~ U[0.2K, K]`. `(a_i, b_i)` are resampled each episode from a mixture of ordinary and aggressive/less-responsive types, fixed within the episode in training, and **hidden from the governor**. The env supports at most one unannounced fleet change per episode (`docs/design/fleet-changes-and-pilots.md`). Training used it from Nov 22 to 25, when the pilots showed random turnover had no effect, so now only evaluation scenarios turn it on.
 
 Easy-to-break invariants:
 - The 200-step limit is a training cutoff: end episodes with `truncated=True`; nothing — including depletion — sets `terminated=True`. SB3 bootstraps from the final state only on truncation (rationale: Pardo et al. 2018, cited in the report). The time step is not observed.
 - Observations — feedforward: stock/K + last 5 aggregate catches `H` + last 5 charges. RecurrentPPO: stock/K + most recent catch + most recent charge (memory must be learned).
 - Custom RecurrentPPO evaluation loops must thread the LSTM `state` and `episode_start` flags through `model.predict`.
 
-Not yet fixed by the report (to be set by pilot runs, and the report must say how): `τ_max`, `K`, `r`, `c`, `λ`, `σ`, `(a_i, b_i)` ranges, and mixture proportions.
+The pilot runs set the open parameters on 2026-11-25. `pilots/results/chosen.json` gives each value's reason, and the design doc's "Results" section summarizes them. The report must say how each was chosen.
+- **Chosen by the sweep:** τ_max = 3. At 2, only 77.5% of `AGGRESSIVE_HEAVY` episodes recovered at full charge.
+- **Kept because today's value passed every gate:** r = 0.5, c = 0.05, λ = 1, and `fleet_turnover` = 0.5 (used only when changes are on).
+- **Overridden after the sweep (Claude's call, recorded in `chosen.json` under `overrides`):** `fleet_change_prob` = 0, so training has no fleet changes. The rule had kept 0.5. The evidence is `pilots/results/change_effect.json`.
+- **Noise:** σ = 0.02 in the noise scenario only (`NOISE_SIGMA`, Claude's call, because criterion 7 found no value). Training uses 0.
+- **Kept as first tries:** K = 1, the `(a_i, b_i)` ranges, the 75/25 mixture and the change window [50, 150).
+- **What the pilots found** (the report should frame the main result around it):
+  - In-distribution, a stock-only rule (`FleetBlindEscapement`) gets within 0.11 of the informed reference (8.55 vs 8.66), so we expect learned governors to roughly match the stock-dependent baseline on the training mix.
+  - Knowing the fleet pays mainly under the zero-shot shift: 4.53 ± 1.29 on `AGGRESSIVE_HEAVY`, and 0.31 ± 0.11 under aggressive entry (`pilots/results/change_effect.json`).
+  - The pilot criteria were revised after a pre-check and before the sweep (criterion 4 became report-only, and 2b was added). The report must say so.
 
 Decided 2026-11-21: the governor observes the actual aggregate catch `H`, not the requested `Q`. This is the only reading of `lit_survey.tex` that fits both the adaptive baseline's "observed aggregate harvest" and the rule that baselines see exactly what the governor sees (lines 753–758). The final report's observation list should say "aggregate catch" to remove the ambiguity.
 
@@ -77,6 +91,11 @@ All act only through the charge; every non-informed controller gets exactly the 
 - No intervention (`τ = 0`); constant charge (tuned on validation episodes); stock-dependent rule (charge rises as stock falls, tuned).
 - Adaptive feedback: `τ_{t+1} = clip(τ_t + k(X* − X_t)/K, 0, τ_max)`; `k`, `X*` tuned on validation episodes.
 - Informed escapement reference: knows all `(a_i, b_i)`; picks the feasible `τ` whose induced catch is closest to `max(0, S_t − X*)`, `X* = K/2` initially. A reference, **not** an upper bound. Optional stronger reference: DP on discretized stock × charge.
+- In `fishery/controllers.py`, all with SB3's `predict(obs, state, episode_start)`:
+  - `InformedEscapement`, with `frozen=True` for the frozen variant;
+  - `FleetBlindEscapement`, the same rule assuming the training mix's average fleet: a stock-only rule used by the pilots;
+  - `ConstantCharge`, which covers no charge and the constant charge.
+  - Still to come (Fri Nov 27): the stock-dependent and adaptive-feedback baselines, and the tuning of all of them on validation episodes.
 
 ## Evaluation protocol
 
@@ -85,7 +104,8 @@ All act only through the charge; every non-informed controller gets exactly the 
 - Conditions (vary one factor at a time where possible): in-distribution populations; more aggressive/less responsive mixes (zero-shot); healthy vs. depleted `S_0`; noisy responses, matched across controllers.
 - Metrics: discounted return (longer rollouts to catch delayed depletion); depletion rate (episodes with any `S < S_crit`); cumulative intervention cost; recovery time (first step with `S ≥ K/2` held for 10 consecutive steps — report non-recoveries, don't drop them); Gini of cumulative harvest alongside total harvest (zero-harvest episodes reported separately).
 - Compare to references with return *differences*, not percentages, when reference returns are near zero or negative. Flag population settings where recovery is infeasible; don't discard them.
-- Stretch goal, only after the above: an unannounced mid-episode population change.
+- The stretch goal, an unannounced mid-episode population change, is an evaluation scenario: **aggressive entry**. At step 100, each harvester leaves with probability 0.5, and every newcomer is aggressive. Training has no changes. From Nov 22 to 25, training had random turnover. The pilots showed it changed nothing for controllers that read the stock: ignoring a change cost 0.03, against 0.93 for aggressive entry. The report can tell this as a finding.
+- The report should find, check and cite a source on fleet entry or "effort creep" in real fisheries, to motivate the aggressive-entry scenario.
 
 ## Course rules that affect the code
 

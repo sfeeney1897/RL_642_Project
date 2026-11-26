@@ -24,10 +24,14 @@ This track is the critical path: the real experiments can't start until the simu
 - [x] **Sat Nov 21** · **Fishery environment.** Stock dynamics, proportional catch allocation, the welfare reward, the 5-step history observation and the one-step version for RecurrentPPO, 200-step truncation, optional demand noise. It is the `fishery/` package, registered as `Fishery-v0`; `docs/design/fishery-env.md` has the interface Sean builds against.
 - [x] **Sat Nov 21** · **Harvester populations.** The training mixture, shifted mixtures for the zero-shot tests, and a hook to swap harvesters mid-episode for the stretch goal. Done so far: `TRAINING`, the first shift (`AGGRESSIVE_HEAVY`) and the `replace_harvesters` hook. The other shifted mixtures come with the evaluation scenarios.
 - [x] **Sat Nov 21** · **Validation tests.** Gymnasium and SB3 env checkers, stock bounds, catch bookkeeping, depletion with no charge, recovery under a feasible charge, peak growth of rK/4 at K/2. They live in `tests/` and run with `.venv/bin/python -m pytest`. Depletion and recovery are checked on a fixed stand-in population, so the pilot runs check the random training mix.
-- [ ] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen. Check that the training mix depletes with no charge and recovers under a feasible charge across many episodes, and rerun `tests/test_scenarios.py` after each change.
-- [ ] **Tue Nov 24** · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged.
-- [ ] **Tue Nov 24** · **Informed escapement reference** that knows every harvester's parameters.
-- [ ] **Sun Nov 29** · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses.
+- [x] **Sun Nov 22** · **Fleet change.** At most one unannounced fleet change per episode: some harvesters leave mid-episode and newcomers replace them. Training used it from Nov 22. The pilots (Nov 25) then showed that random turnover had no effect on controllers that read the stock, so training uses a fixed fleet again. The change now drives the aggressive-entry evaluation scenario. Design: `docs/design/fleet-changes-and-pilots.md`.
+- [x] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen. Check that the training mix depletes with no charge and recovers under a feasible charge across many episodes, and rerun `tests/test_scenarios.py` after each change. Done Wed Nov 25:
+  - `python -m pilots.run_pilots` ran 16 configurations at 200 episodes each and chose τ_max = 3. The other values stayed; σ = 0.02 is for the noise scenario only. Fleet changes are off in training: Claude's call, recorded as an override, with evidence in `pilots/results/change_effect.json`.
+  - `pilots/results/chosen.json` has the search space, the trial count and the reason for each value, and the `FisheryConfig` defaults are now those values.
+  - `pilots/results/ppo_check.json` is the PPO learnability check. PPO with default settings, trained on the fixed fleet, scores 8.74 and 8.81 on held-out seeds at 300,000 steps, against 8.89 for the informed reference and −1.55 for the best constant.
+- [ ] **Mon Nov 30** (moved from Tue Nov 24; Ahad is away Nov 27–29) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. `ConstantCharge` (`fishery/controllers.py`) already covers no charge and the constant charge, but not their tuning.
+- [x] **Sun Nov 22** (moved up from Tue Nov 24) · **Informed escapement reference** that knows every harvester's parameters. Done: `InformedEscapement` in `fishery/controllers.py`, with a frozen variant that keeps the fleet from the start of the episode. Also added on Nov 25: `FleetBlindEscapement`, the same rule assuming the training mix's average fleet, which reads only the stock.
+- [ ] **Mon Nov 30** (moved from Sun Nov 29) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`).
 - [ ] *If time allows:* the DP reference, and sensitivity sweeps over ε, r, S₀, c, λ, S_crit and the linear-benefit variant.
 
 **Report sections** (draft by Wed Dec 2)
@@ -56,9 +60,11 @@ Starts on a stand-in environment (Gymnasium's `Pendulum-v1` has the same continu
 - [x] **Tue Nov 24** · **Metrics, with unit tests.** Discounted return, depletion rate, intervention cost, recovery time, Gini of cumulative harvest. Done: `evaluation/metrics.py`, with tests in `tests/test_metrics.py`.
 - [ ] **Sun Nov 29** · **Main runs.** 5 seeds each of PPO and RecurrentPPO at matched step budgets, evaluated in every scenario.
 - [ ] **Mon Nov 30** · **Statistics and figures.** Error bars that separate seed-to-seed from episode-to-episode variation, plus the results tables.
-- [ ] *If time allows:* the stretch-goal experiment (an unannounced mid-episode population change).
+- [x] ~~*If time allows:* the stretch-goal experiment (an unannounced mid-episode population change).~~ Now an evaluation scenario, aggressive entry (see Ahad's evaluation scenarios). Training doesn't include changes, so the main runs test this zero-shot.
 
 Status on Tue Nov 24: setup, the training script, the evaluation harness and the metrics are done on the `sean-dev` branch (commits `996400f` and `01db890`), not yet merged to `main`. Their 36 new tests pass on `sean-dev` and against `ahad-dev`'s fleet-change env. Measured on Sean's 12-core Windows PC: PPO trains at about 1,300 env steps/s and RecurrentPPO at about 100–130, so 1M RecurrentPPO steps take 2–3 hours per seed. Still to do: the RL hyperparameters, which wait on the environment parameters being frozen after Ahad's pilot runs. Open questions for Ahad: when the parameters freeze, and whether the Gini should be computed per harvester or per slot once fleet changes are in.
+
+Answered on Wed Nov 25 (Ahad, with Claude Code): the parameters froze on Nov 25 and are the `FisheryConfig` defaults (see `pilots/results/chosen.json`). Keep the Gini per slot and state that in the report. Training has no fleet changes, so this only matters in the aggressive-entry scenario, where a per-harvester Gini would mostly measure how long each harvester was in the fishery. PR #2 merged `sean-dev` into `main`, and its description has a few follow-ups.
 
 **Report sections** (draft by Wed Dec 2)
 
@@ -87,9 +93,10 @@ Status on Tue Nov 24: setup, the training script, the evaluation harness and the
 |---|---|---|
 | Tue Nov 17 – Wed Nov 18 | Both | Kickoff; environment interface frozen |
 | **Sat Nov 21** | Ahad → Sean | **Handoff 1:** the simulator passes its validation tests, and Sean points the training scripts at it |
-| **Tue Nov 24** | Ahad → Sean | **Handoff 2:** tuned baselines and the informed reference plug into the evaluation harness; first PPO results |
+| **Mon Nov 30** (moved from Tue Nov 24) | Ahad → Sean | **Handoff 2:** tuned baselines and the informed reference plug into the evaluation harness. The first PPO results (the learnability check) came on Wed Nov 25. |
 | Wed Nov 25 – Sun Nov 29 | Both | Thanksgiving week (Nov 26): long training runs go overnight, scenarios get finished, drafting starts |
-| **Mon Nov 30** | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
+| Fri Nov 27 – Sun Nov 29 | Sean | Ahad is away. Sean reviews and merges PR #3, then tunes the RL hyperparameters and starts the main training runs on the frozen config. |
+| **Tue Dec 1** (moved from Mon Nov 30) | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
 | Tue Dec 1 – Wed Dec 2 | Both | Write sections and the README |
 | Thu Dec 3 | Both | Record the video; Ahad edits and uploads it while Sean assembles the PDF; proofread each other's sections |
 | Fri Dec 4 | Both | Buffer day; submit by 11:59pm |

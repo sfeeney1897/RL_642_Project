@@ -2,11 +2,15 @@
 
 Spec: report/lit_survey.tex, "Harvester Population". Each harvester requests
 q_i = max(0, a_i - b_i * tau). A population is sampled from a PopulationSpec at every
-reset and stays fixed for the episode; the governor never sees a or b.
+reset and stays fixed for the episode, except for at most one unannounced fleet change
+(docs/design/fleet-changes-and-pilots.md). The governor never sees a or b.
 
-All ranges and proportions are PLACEHOLDERS (Claude's first try). With them, the training
-mix depletes the stock at tau = 0 (expected demand about 0.30, above r K / 4 = 0.125) and
-can recover at tau_max (expected demand about 0.01). The pilot runs set the real values.
+The ranges and proportions are Claude's first try. The pilot sweep (2026-11-25) kept
+them, as the design says it should unless a criterion fails, and the report must say so.
+Expected total demand for 8 harvesters, at tau = 0 and at the chosen tau_max = 3:
+TRAINING 0.30 and 0.0011, AGGRESSIVE_HEAVY 0.42 and 0.0033. Both are well above the
+largest sustainable catch r K / 4 = 0.125 at tau = 0, so the stock depletes, and far
+below it at tau_max, so it recovers.
 
 Scaffolded by Claude Code. sample_population is Ahad's (Task 3 of the plan).
 """
@@ -59,9 +63,10 @@ class PopulationSpec:
             )
 
 
-# Shut-off charge a/b: ordinary harvesters stop at a charge between 0.33 and 1.33, so the
-# placeholder tau_max = 2 stops all of them; aggressive ones need between 1 and 4, so some
-# keep fishing even at the cap.
+# Shut-off charge a/b: ordinary harvesters stop at a charge between 0.33 and 1.33, so any
+# tau_max above that stops all of them. Aggressive ones need between 1 and 4, so some keep
+# fishing even at the chosen cap of 3. At the old cap of 2, about 22% of AGGRESSIVE_HEAVY
+# fisheries couldn't recover from 0.2 K, which is why the pilots raised it (criterion 5).
 ORDINARY = HarvesterType("ordinary", a_range=(0.02, 0.04), b_range=(0.03, 0.06))
 AGGRESSIVE = HarvesterType("aggressive", a_range=(0.04, 0.08), b_range=(0.02, 0.04))
 

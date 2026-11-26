@@ -1,0 +1,71 @@
+{
+  "created": "2026-11-25T18:31:51",
+  "command": "python -m pilots.change_effect --episodes 200",
+  "seeds": "0-199",
+  "random_turnover_by_fleet_change_prob": {
+    "0": {
+      "return_mean_informed": 8.66253606753892,
+      "return_mean_fleet_blind": 8.551305474712741,
+      "return_mean_frozen": 8.66253606753892,
+      "return_mean_hindsight_constant": 6.104008577653517,
+      "return_mean_best_constant": -1.04486468357104,
+      "best_constant_tau": 1.875,
+      "adapt_gap": 9.70740075110996,
+      "fleet_gap": 0.11123059282617781,
+      "fleet_gap_se": 0.009921722115712302,
+      "movement_late": 0.007388333273353056,
+      "jump_share": null,
+      "frozen_gap": null,
+      "frozen_gap_se": null
+    },
+    "0.5": {
+      "return_mean_informed": 8.662789379454992,
+      "return_mean_fleet_blind": 8.550194182315671,
+      "return_mean_frozen": 8.648301639907322,
+      "return_mean_hindsight_constant": 5.597540894014372,
+      "return_mean_best_constant": -1.0448612011136484,
+      "best_constant_tau": 1.875,
+      "adapt_gap": 9.707650580568641,
+      "fleet_gap": 0.1125951971393206,
+      "fleet_gap_se": 0.009392908460775036,
+      "movement_late": 0.007888333655816194,
+      "jump_share": 0.23333333333333334,
+      "frozen_gap": 0.032194976772600886,
+      "frozen_gap_se": 0.006080073980156453
+    },
+    "1": {
+      "return_mean_informed": 8.683201883777237,
+      "return_mean_fleet_blind": 8.570501168433363,
+      "return_mean_frozen": 8.650494310529355,
+      "return_mean_hindsight_constant": 5.294045370477956,
+      "return_mean_best_constant": -1.0989055666278114,
+      "best_constant_tau": 1.875,
+      "adapt_gap": 9.782107450405048,
+      "fleet_gap": 0.1127007153438737,
+      "fleet_gap_se": 0.008205211154097706,
+      "movement_late": 0.008202917117547864,
+      "jump_share": 0.195,
+      "frozen_gap": 0.032707573247881754,
+      "frozen_gap_se": 0.004344147152106333
+    }
+  },
+  "aggressive_entry": {
+    "change": "step 100, turnover 0.5, all newcomers aggressive",
+    "return_mean_informed": 8.47858176141989,
+    "return_se_informed": 0.03675110026663539,
+    "depletion_informed": 0.0,
+    "return_mean_frozen": 7.548967762273435,
+    "return_se_frozen": 0.2940549774987067,
+    "depletion_frozen": 0.035,
+    "return_mean_fleet_blind": 8.16451085983847,
+    "return_se_fleet_blind": 0.11812970969487605,
+    "depletion_fleet_blind": 0.005,
+    "return_mean_best_constant": -0.5792461532301191,
+    "return_se_best_constant": 0.09935020389286357,
+    "depletion_best_constant": 0.0,
+    "informed_minus_frozen": 0.9296139991464571,
+    "informed_minus_frozen_se": 0.29771773461095885,
+    "informed_minus_fleet_blind": 0.3140709015814206,
+    "informed_minus_fleet_blind_se": 0.10945346525383468
+  }
+}

@@ -29,7 +29,7 @@ def test_depletes_without_charge(make_env, rollout, fixed_ordinary):
     replace, r K / 4 (0.125 with the defaults). If the pilot runs change r or K so
     that this no longer holds, that first assert fails and says why.
     """
-    env = make_env(population=fixed_ordinary)
+    env = make_env(population=fixed_ordinary, fleet_change_prob=0.0)  # a fixed fleet
     cfg = env.config
 
     # By hand: at tau = 0 each of the 8 harvesters requests a_i = 0.03, so total
@@ -53,7 +53,7 @@ def test_recovers_under_feasible_charge(make_env, rollout, fixed_ordinary):
     defaults, tau_max (2) is above every harvester's shut-off charge a / b = 0.6,
     so nobody fishes and the stock only regrows.
     """
-    env = make_env(population=fixed_ordinary)
+    env = make_env(population=fixed_ordinary, fleet_change_prob=0.0)  # a fixed fleet
     cfg = env.config
 
     infos = rollout(env, u=1.0, steps=50, initial_stock=0.2 * cfg.carrying_capacity)
@@ -80,9 +80,12 @@ def test_bookkeeping_every_step():
         each step's stock == the previous step's next_stock (S_0 for the first step)
     Compare floats with a tolerance, except harvests <= requests.
     """
-    cfg = FisheryConfig(noise_sigma=0.01)
+    cfg = FisheryConfig(noise_sigma=0.01, fleet_change_prob=1.0)
     env = FisheryEnv(config=cfg, population=TRAINING)
     _, reset_info = env.reset(seed=0)
+    # Changes are off by default since 2026-11-25, so ask for one, so the bookkeeping is
+    # also checked across a fleet change.
+    assert reset_info["fleet_change_step"] is not None
     # A separate generator for the actions, so they never touch the env's own draws.
     rng = np.random.default_rng(0)
     tol = 1e-9

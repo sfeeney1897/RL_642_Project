@@ -1,14 +1,27 @@
 """Simulator parameters.
 
-Values marked PLACEHOLDER are Claude's first-try values, chosen so the spec's validation
-conditions hold (the stock depletes with no charge and recovers under a feasible one).
-The pilot runs (TASKS.md, Sun Nov 22) replace them, and the report must say how each
-value was chosen. The other values come from report/lit_survey.tex.
+The values marked PILOT were set by the pilot sweep on 2026-11-25. pilots/run_pilots.py
+applies the rule in docs/design/fleet-changes-and-pilots.md ("Search"), and
+pilots/results/chosen.json records the search space, the trial count and why each value
+was chosen. "FIRST TRY" values were kept from the first try without a sweep, as the
+design says, and the report must say so. The other values come from
+report/lit_survey.tex (spec).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
+
+# The demand noise for the noise scenario. pilots/results/chosen.json records it as
+# noise_sigma "used", and tests/test_chosen_values.py checks that the two match.
+# Criterion 7 found no qualifying sigma: noise up to 0.02 didn't lower the best constant
+# charge's return; it rose from -1.04 to -0.84, because the zero floor on requests turns
+# symmetric noise into extra expected catch near a harvester's shut-off charge. So the
+# sweep used the fallback rule added on 2026-11-25 (pilots.criteria.fallback_sigma): the
+# largest sigma tried at which criterion 2 still holds. See
+# docs/design/fleet-changes-and-pilots.md ("Results").
+NOISE_SIGMA = 0.02
 
 
 @dataclass(frozen=True)
@@ -17,20 +30,30 @@ class FisheryConfig:
     and log a run's settings with dataclasses.asdict(config)."""
 
     n_harvesters: int = 8  # N (spec)
-    carrying_capacity: float = 1.0  # K (PLACEHOLDER; K = 1 normalizes the units)
-    growth_rate: float = 0.5  # r, with 0 < r <= 1 (PLACEHOLDER)
-    tau_max: float = 2.0  # the largest charge (PLACEHOLDER)
+    carrying_capacity: float = 1.0  # K (FIRST TRY; K = 1 normalizes the units)
+    growth_rate: float = 0.5  # r, with 0 < r <= 1 (PILOT: today's value passes every gate; chosen.json)
+    tau_max: float = 3.0  # the largest charge (PILOT: 2.0 failed criterion 5, 77.5% < 80%; chosen.json)
     epsilon: float = 0.05  # the fraction of stock that can't be caught (spec)
     s_crit_frac: float = 0.1  # S_crit = 0.1 K (spec)
-    intervention_cost: float = 0.05  # c (PLACEHOLDER)
-    depletion_penalty: float = 1.0  # lambda (PLACEHOLDER)
-    noise_sigma: float = 0.0  # sigma; 0 means deterministic responses (robustness runs set it)
+    intervention_cost: float = 0.05  # c (PILOT: today's value passes every gate; chosen.json)
+    depletion_penalty: float = 1.0  # lambda (PILOT: today's value passes every gate; chosen.json)
+    noise_sigma: float = 0.0  # sigma; 0 in training. The noise scenario uses NOISE_SIGMA below.
     benefit: str = "log"  # "log" (spec) or "linear" (the spec's linear-benefit variant)
     max_steps: int = 200  # episodes are truncated here (spec)
     initial_stock_range: tuple[float, float] = (0.2, 1.0)  # S_0 ~ U[0.2 K, K], fractions of K (spec)
+    # One unannounced fleet change per episode at most (docs/design/fleet-changes-and-pilots.md).
+    # Training uses a fixed fleet, as in the proposal (Claude's call after the pilots,
+    # 2026-11-25). The sweep's rule kept 0.5, but random turnover had no measurable effect on
+    # any controller that reads the stock (pilots/results/change_effect.json). Evaluation
+    # scenarios turn changes on, for example aggressive entry.
+    fleet_change_prob: float = 0.0  # chance that an episode has a change (PILOT, overridden; chosen.json)
+    fleet_change_window: tuple[int, int] = (50, 150)  # change step drawn from [lo, hi) (FIRST TRY)
+    fleet_turnover: float = 0.5  # each harvester's chance of leaving when changes are on (PILOT; chosen.json)
 
     def __post_init__(self):
         low, high = self.initial_stock_range
+        lo, hi = self.fleet_change_window
+        window_is_steps = isinstance(lo, Integral) and isinstance(hi, Integral)
         checks = [
             (self.n_harvesters >= 1, "n_harvesters must be at least 1"),
             (self.carrying_capacity > 0, "carrying_capacity must be positive"),
@@ -44,6 +67,19 @@ class FisheryConfig:
             (self.benefit in ("log", "linear"), "benefit must be 'log' or 'linear'"),
             (self.max_steps >= 1, "max_steps must be at least 1"),
             (0 <= low <= high <= 1, "initial_stock_range must satisfy 0 <= low <= high <= 1 (fractions of K)"),
+            (0 <= self.fleet_change_prob <= 1, "fleet_change_prob must be in [0, 1]"),
+            (0 <= self.fleet_turnover <= 1, "fleet_turnover must be in [0, 1]"),
+            (
+                window_is_steps and 0 <= lo < hi,
+                "fleet_change_window must be two integer steps with 0 <= lo < hi",
+            ),
+            # The window has to fit in the episode only when a change can happen, so short
+            # episodes with changes off are valid (PR #3 review, 2026-11-25).
+            (
+                self.fleet_change_prob == 0 or not window_is_steps or hi <= self.max_steps,
+                "fleet_change_window must end by max_steps when fleet changes are on; for "
+                "shorter episodes, move the window or set fleet_change_prob=0",
+            ),
         ]
         for ok, message in checks:
             if not ok:
