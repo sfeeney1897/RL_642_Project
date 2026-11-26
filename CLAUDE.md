@@ -31,7 +31,7 @@ Pilot runs (Ahad's track; design: `docs/design/fleet-changes-and-pilots.md`; the
 - `python -m pilots.gap_tails --episodes 400` gives the fleet gap's per-episode distribution at r = 0.3 and 0.5, written to `gap_tails.json`.
 - `python -m pilots.ppo_check --timesteps 300000 --seeds 0 1` is criterion 6: does PPO with default settings beat the best constant charge? It writes `ppo_check.json` and trains into `runs/pilot_ppo_check/`.
 - `python -m pilots.tune_baselines` tunes the baselines on validation seeds 10,100–10,299 and writes `baselines.json`, which `fishery.controllers.TUNED` must match. `python -m pilots.scenario_check` previews every evaluation scenario and flags infeasible recovery, writing `scenarios.json`. `python -m pilots.figures` writes `report/figures/episode.pdf` and `report/tables/*.tex`, and the report needs `\usepackage{booktabs}` and `\usepackage{graphicx}` for them.
-- For evaluation, use `fishery.scenarios.make_env(name, history_len)` to build each of the 8 scenarios, and `fishery.controllers.make_baselines(env)` to get the 4 tuned baselines. The design is in `docs/design/baselines-and-scenarios.md`.
+- For evaluation, use `fishery.scenarios.make_env(name, history_len)` to build each of the 9 scenarios, and `fishery.controllers.make_baselines(env)` to get the 4 tuned baselines. The design is in `docs/design/baselines-and-scenarios.md`. `recruitment_shocks` turns on `growth_noise_sigma` (Reed-style mean-one lognormal shocks to regrowth). It's 0 in training, where step() then draws nothing.
 
 ## Claude Code plugins
 

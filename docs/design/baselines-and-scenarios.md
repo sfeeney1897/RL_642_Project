@@ -44,6 +44,7 @@ The informed escapement reference and the fleet-blind rule are references, not b
 | `healthy_start` | S_0 ~ U[0.8K, K] | a stock that starts near capacity |
 | `depleted_start` | S_0 ~ U[0.1K, 0.2K], below the training range | recovery from a depleted stock |
 | `noise` | σ = 0.02 (`NOISE_SIGMA`) | noisy responses |
+| `recruitment_shocks` | each season's regrowth × a mean-one lognormal shock, log-sd 0.2 (`RECRUITMENT_SIGMA`), as in Reed (1979) | robustness to environmental uncertainty (added later on 2026-11-25; see below) |
 | `aggressive_entry` | at step 100, each harvester leaves with probability 0.5, and every newcomer is aggressive | adapting to an unannounced mid-episode change: the proposal's stretch goal (`pilots/results/change_effect.json`) |
 
 `python -m pilots.scenario_check` writes `pilots/results/scenarios.json`. It previews every scenario on seeds 10,300–10,499: no-charge depletion, recovery at full charge from 0.2K (the feasibility flag), and the returns of the references and the tuned baselines. Sean's evaluation on held-out seeds produces the official numbers.
@@ -79,6 +80,7 @@ The informed escapement reference and the fleet-blind rule are references, not b
 | healthy_start | yes | 9.10 | 9.00 | 8.44 | 0.47 | 0.10 |
 | depleted_start | yes | 8.20 | 8.09 | 2.31 | −24.97 | 0.11 |
 | noise | yes | 8.58 | 8.49 | 7.89 | −1.06 | 0.10 |
+| recruitment_shocks | yes | 8.09 | 8.06 | 5.93 | −2.57 | 0.03 |
 | aggressive_entry | yes | 8.58 | 8.37 | 7.89 | −1.67 | 0.22 |
 
 - **Every scenario is feasible.** Full charge recovers 100% of episodes from 0.2K, even with an all-aggressive fleet at τ_max = 3.
@@ -87,6 +89,23 @@ The informed escapement reference and the fleet-blind rule are references, not b
 - **Official numbers** come from Sean's held-out evaluation (seeds 100,000 and up). This table is a preview.
 
 **Figures and tables:** `python -m pilots.figures` writes `report/figures/episode.pdf` and `report/tables/{parameters,baselines,change_effect}.tex`. A grouped bar chart across scenarios was tried and dropped. The constant's large negative returns squash the scale, and Sean's main results figure makes the same comparison with the learned governors included.
+
+## Recruitment shocks: an evaluation scenario, not part of training (2026-11-25)
+
+Ahad asked whether the simulator is realistic without noise in the fish population. In Reed (1979) and Ju et al. (2025), both in our literature survey, the stock is stochastic. Our survey chose deterministic regrowth on purpose, to isolate uncertainty about harvester behavior, and that choice is why the charge goes flat once the stock is on target. Claude tested Reed-style shocks with scratch scripts, on 100 episodes, seeds 10,300–10,399:
+
+| Shock log-sd | Informed | Tuned stock rule | Adaptive | PPO (trained without shocks) | Charge movement after step 20 |
+|---|---|---|---|---|---|
+| 0 | 8.80 | 8.70 | 8.22 | 8.65 / 8.70 | 0.008 |
+| 0.1 | 8.60 | 8.46 | 7.44 | 8.48 / 8.53 | 0.41 |
+| 0.2 | 8.01 | 7.99 | 5.52 | 7.81 / 7.85 | 0.74 |
+| 0.3 | 6.92 | 7.01 | 3.26 | 6.23 / 6.10 | 0.79 |
+
+- **The charge adjusts every season.** Shocks make the charge move 50–100 times more after step 20.
+- **The K/2 escapement reference stops being optimal.** At 0.3 the tuned stock rule beats it, as Reed's theory allows.
+- **Training with shocks didn't help.** A PPO trained with shocks at 0.2 (300k steps, one seed, default settings) scored 7.81 against the stock rule's 7.99, a difference of −0.18 ± 0.02.
+
+So training stays deterministic, as in the proposal, and the shocks become the `recruitment_shocks` evaluation scenario. That's a robustness test of realism, it costs no retraining, and its episodes show an active charge.
 
 ## Left open for review
 

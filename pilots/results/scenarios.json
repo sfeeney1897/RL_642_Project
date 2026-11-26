@@ -1,7 +1,7 @@
 {
-  "created": "2026-11-25T18:56:11",
+  "created": "2026-11-25T19:30:00",
   "git": {
-    "commit": "fda479b8b768f5b32535574ead6d91dd03498599",
+    "commit": "c8b6f20bda821597b1d40d639d2466f4e9e43dd2",
     "dirty": false
   },
   "command": "python -m pilots.scenario_check --episodes 200",
@@ -258,6 +258,42 @@
         "return_mean": 7.893454346957213,
         "return_se": 0.04910242312973138,
         "depletion": 0.005
+      }
+    },
+    "recruitment_shocks": {
+      "description": "each season's regrowth is multiplied by a random factor with mean 1 (log-sd 0.2), as in Reed's stochastic model",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.090039323341486,
+        "return_se": 0.07000308561795363,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 7.783171520890546,
+        "return_se": 0.24442236784620253,
+        "depletion": 0.01
+      },
+      "no_charge": {
+        "return_mean": -84.09545759640379,
+        "return_se": 0.1467739183865786,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -2.569662535779338,
+        "return_se": 0.9976153121289018,
+        "depletion": 0.05
+      },
+      "stock_rule": {
+        "return_mean": 8.059740683501595,
+        "return_se": 0.06483910343725913,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 5.929078203834377,
+        "return_se": 0.09344788438232866,
+        "depletion": 0.075
       }
     },
     "aggressive_entry": {
