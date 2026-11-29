@@ -24,3 +24,6 @@ __pycache__/
 
 # Training outputs (TensorBoard logs, checkpoints, model .zips)
 runs/
+
+# Per-episode evaluation tables (about 11 MB each); regenerate with python -m experiments.evaluate
+experiments/results/*_episodes.csv.gz

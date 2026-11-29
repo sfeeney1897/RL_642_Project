@@ -1,0 +1,74 @@
+{
+  "created": "2026-11-29T15:35:50",
+  "started": "2026-11-29T15:01:03",
+  "command": "python -m experiments.evaluate",
+  "git": {
+    "commit": "a76b608784a3b7f2290f770fb2fffbe5bc98ab0f",
+    "branch": "sean-eval",
+    "dirty": false
+  },
+  "episode_seeds": "100000-100499 (500 episodes, the same in every scenario)",
+  "max_steps": 200,
+  "deterministic": true,
+  "scenarios": {
+    "training": "in-distribution: the training mix and starting stock",
+    "mixed_50": "50% aggressive harvesters (training: 25%)",
+    "aggressive_heavy": "75% aggressive harvesters",
+    "aggressive_only": "every harvester aggressive; some can't be stopped at tau_max, so recovery may be infeasible",
+    "healthy_start": "S_0 ~ U[0.8K, K]",
+    "depleted_start": "S_0 ~ U[0.1K, 0.2K], below the training range",
+    "noise": "demand noise sigma = 0.02",
+    "recruitment_shocks": "each season's regrowth is multiplied by a random factor with mean 1 (log-sd 0.2), as in Reed's stochastic model",
+    "aggressive_entry": "at step 100, each harvester leaves with probability 0.5 and every newcomer is aggressive"
+  },
+  "baseline_history_len": 5,
+  "governors": {
+    "ppo": {
+      "train_seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "best_checkpoints": {
+        "0": "model_400000_steps",
+        "1": "model_800000_steps",
+        "2": "model_200000_steps",
+        "3": "model_600000_steps",
+        "4": "model_100000_steps"
+      },
+      "history_len": 5
+    },
+    "recurrent_ppo": {
+      "train_seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "best_checkpoints": {
+        "0": "model_500000_steps",
+        "1": "model_400000_steps",
+        "2": "model_600000_steps",
+        "3": "model_500000_steps",
+        "4": "model_500000_steps"
+      },
+      "history_len": 1
+    }
+  },
+  "baselines": [
+    "no_charge",
+    "constant",
+    "stock_rule",
+    "adaptive"
+  ],
+  "references": [
+    "informed",
+    "informed_frozen",
+    "fleet_blind"
+  ],
+  "n_jobs": 243,
+  "n_rows": 121500
+}
