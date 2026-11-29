@@ -63,6 +63,7 @@ def main_runs(
     jobs = [dict(algo=algo, seed=s, timesteps=int(timesteps), hparams=hparams, out_root=str(out_root),
                  checkpoint_freq=checkpoint_freq) for s in seeds]
     started = datetime.now().isoformat(timespec="seconds")
+    git = _git_commit()  # the code the runs train with, read before training starts
 
     def progress(job, result):
         status = f"FAILED: {result!r}" if isinstance(result, Exception) else \
@@ -76,7 +77,7 @@ def main_runs(
         "created": datetime.now().isoformat(timespec="seconds"),
         "started": started,
         "command": command,
-        "git": _git_commit(),
+        "git": git,
         "algo": algo,
         "timesteps": int(timesteps),
         "seeds": seeds,

@@ -224,3 +224,34 @@ def test_run_jobs_returns_failures_instead_of_raising(workers):
     results = run_jobs(int, [{"x": "not a keyword int accepts"}], workers=workers,
                        on_done=lambda job, r: seen.append(r))
     assert isinstance(results[0], TypeError) and isinstance(seen[0], TypeError)
+
+
+# --- checkpoint selection --------------------------------------------------------------------
+
+
+def test_pick_takes_the_best_and_breaks_ties_late():
+    from experiments.select_checkpoints import pick
+    rows = pd.DataFrame({"policy": ["a", "b", "c"], "steps": [1, 2, 3], "return_mean": [8.0, 8.5, 8.5]})
+    assert pick(rows)["policy"] == "c"
+    rows.loc[2, "return_mean"] = 1.0
+    assert pick(rows)["policy"] == "b"
+
+
+@pytest.mark.parametrize("algo,hp", [("ppo", TINY_PPO), ("recurrent_ppo", TINY_RPPO)])
+def test_select_checkpoints_scores_every_policy(tmp_path, algo, hp):
+    from experiments.select_checkpoints import FINAL, load_picks, select_checkpoints
+    main_runs(algo, hp, seeds=[0, 1], timesteps=128, workers=1, out_root=tmp_path / "runs",
+              results_dir=tmp_path / "results", checkpoint_freq=64)
+    (tmp_path / "runs" / algo / "seed1.incomplete-20261129-000000").mkdir()  # must be skipped
+    record = select_checkpoints(algo, runs_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                                val_seeds=range(10_100, 10_103), workers=1)
+    table = pd.read_csv(tmp_path / "results" / f"checkpoints_{algo}.csv")
+    assert set(table["policy"]) == {"model_64_steps", "model_128_steps", FINAL}
+    assert len(table) == 6 and record["n_policies_scored"] == 6
+    for p in record["picks"]:
+        rows = table[table["seed"] == p["seed"]]
+        assert p["return_mean"] == rows["return_mean"].max()
+        assert p["final_return_mean"] == rows.loc[rows["policy"] == FINAL, "return_mean"].item()
+    picks = load_picks(algo, tmp_path / "results")
+    assert set(picks) == {0, 1}
+    assert all(v is None or v.startswith("model_") for v in picks.values())
