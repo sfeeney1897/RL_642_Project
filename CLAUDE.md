@@ -30,6 +30,8 @@ Pilot runs (Ahad's track; design: `docs/design/fleet-changes-and-pilots.md`; the
 - `python -m pilots.run_pilots --episodes 200` runs the parameter sweep, about 3 minutes on 8 cores. It writes `pilots/results/criteria.csv`, `sweep.csv` and `chosen.json`. `BASELINE` pins the values the 2026-11-25 sweep started from, so a rerun reproduces it.
 - `python -m pilots.gap_tails --episodes 400` gives the fleet gap's per-episode distribution at r = 0.3 and 0.5, written to `gap_tails.json`.
 - `python -m pilots.ppo_check --timesteps 300000 --seeds 0 1` is criterion 6: does PPO with default settings beat the best constant charge? It writes `ppo_check.json` and trains into `runs/pilot_ppo_check/`.
+- `python -m pilots.tune_baselines` tunes the baselines on validation seeds 10,100–10,299 and writes `baselines.json`, which `fishery.controllers.TUNED` must match. `python -m pilots.scenario_check` previews every evaluation scenario and flags infeasible recovery, writing `scenarios.json`. `python -m pilots.figures` writes `report/figures/episode.pdf` and `report/tables/*.tex`, and the report needs `\usepackage{booktabs}` and `\usepackage{graphicx}` for them.
+- For evaluation, use `fishery.scenarios.make_env(name, history_len)` to build each of the 9 scenarios, and `fishery.controllers.make_baselines(env)` to get the 4 tuned baselines. The design is in `docs/design/baselines-and-scenarios.md`. `recruitment_shocks` turns on `growth_noise_sigma` (Reed-style mean-one lognormal shocks to regrowth). It's 0 in training, where step() then draws nothing.
 
 ## Claude Code plugins
 
@@ -95,7 +97,8 @@ All act only through the charge; every non-informed controller gets exactly the 
   - `InformedEscapement`, with `frozen=True` for the frozen variant;
   - `FleetBlindEscapement`, the same rule assuming the training mix's average fleet: a stock-only rule used by the pilots;
   - `ConstantCharge`, which covers no charge and the constant charge.
-  - Still to come (Fri Nov 27): the stock-dependent and adaptive-feedback baselines, and the tuning of all of them on validation episodes.
+  - `StockRule`, a hockey-stick charge that rises as the stock falls, and `AdaptiveFeedback`, the spec's escapement feedback with a tuned first-step charge `tau_init`;
+  - `TUNED` and `make_baselines(env)`, which hold the tuned baselines, built on Nov 25 on the branch `ahad-baselines`.
 
 ## Evaluation protocol
 

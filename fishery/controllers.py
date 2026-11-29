@@ -4,7 +4,7 @@ rule used by the pilot runs, and the constant charge. The other baselines go her
 Every controller has the same call shape as an SB3 model, so evaluation code can run a
 trained governor and a baseline the same way:
 
-    action, state = controller.predict(obs, state=None, episode_start=None, deterministic=True)
+    action, state = controller.predict(observation, state=None, episode_start=None, deterministic=True)
 
 Design: docs/design/fleet-changes-and-pilots.md ("The informed reference", "Controllers").
 AI use: for InformedEscapement, Claude Code wrote the class layout, __init__ and the
@@ -46,7 +46,7 @@ class ConstantCharge:
         self.tau = float(tau)
         self._action = _action_from_charge(self.tau, tau_max)
 
-    def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
+    def predict(self, observation, state=None, episode_start=None, deterministic: bool = True):
         return self._action.copy(), None
 
 
@@ -126,11 +126,12 @@ class InformedEscapement:
         return float(self._taus[j])
 
 
-    def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
+    def predict(self, observation, state=None, episode_start=None, deterministic: bool = True):
         """
         Choose this step's action, in the same call shape as an SB3 model.
         Use:
-            obs: one observation, shape (obs_dim,). obs[0] is S / K, so S = obs[0] * self._K.
+            observation: one observation, shape (obs_dim,). observation[0] is S / K, so
+                S = observation[0] * self._K. (SB3 names this parameter observation.)
             episode_start: truthy on an episode's first call. SB3-style loops pass
                 np.array([True]), so test it with np.any(...); None counts as False.
             self.env.unwrapped.fleet_for_next_step: the fleet (a, b) that fishes in the
@@ -150,7 +151,7 @@ class InformedEscapement:
             and None is the state.
         """
 
-        S = float(np.asarray(obs).reshape(-1)[0]) * self._K
+        S = float(np.asarray(observation).reshape(-1)[0]) * self._K
         env = self.env.unwrapped
 
         if self.frozen:
@@ -199,7 +200,109 @@ class FleetBlindEscapement(InformedEscapement):
         self.assumed_a = weights * a_mid
         self.assumed_b = weights * b_mid
 
-    def predict(self, obs, state=None, episode_start=None, deterministic: bool = True):
-        S = float(np.asarray(obs).reshape(-1)[0]) * self._K
+    def predict(self, observation, state=None, episode_start=None, deterministic: bool = True):
+        S = float(np.asarray(observation).reshape(-1)[0]) * self._K
         tau = self._choose_charge(S, self.assumed_a, self.assumed_b)
         return _action_from_charge(tau, self._tau_max), None
+
+
+class StockRule:
+    """The stock-dependent baseline: the charge rises as the stock falls.
+
+        tau = tau_top                                  if S <= s_lo
+        tau = tau_top * (s_hi - S) / (s_hi - s_lo)     if s_lo < S < s_hi
+        tau = 0                                        if S >= s_hi
+
+    S, s_lo and s_hi are fractions of K. This is the "hockey-stick" shape of the harvest
+    control rules used in fisheries management, written as a charge. It reads only S from
+    the observation. pilots/tune_baselines.py tunes it (docs/design/baselines-and-scenarios.md).
+    """
+
+    def __init__(self, env, s_lo: float, s_hi: float, tau_top: float):
+        tau_max = env.unwrapped.config.tau_max
+        if not 0.0 <= s_lo < s_hi <= 1.0:
+            raise ValueError(f"need 0 <= s_lo < s_hi <= 1, got s_lo={s_lo}, s_hi={s_hi}")
+        if not 0.0 <= tau_top <= tau_max:
+            raise ValueError(f"tau_top must be in [0, {tau_max}], got {tau_top}")
+        self.s_lo, self.s_hi, self.tau_top = float(s_lo), float(s_hi), float(tau_top)
+        self._tau_max = tau_max
+
+    def charge(self, stock_frac: float) -> float:
+        """The charge at stock S = stock_frac * K."""
+        ramp = np.clip((self.s_hi - stock_frac) / (self.s_hi - self.s_lo), 0.0, 1.0)
+        return float(self.tau_top * ramp)
+
+    def predict(self, observation, state=None, episode_start=None, deterministic: bool = True):
+        stock_frac = float(np.asarray(observation).reshape(-1)[0])
+        return _action_from_charge(self.charge(stock_frac), self._tau_max), None
+
+
+class AdaptiveFeedback:
+    """The adaptive-feedback baseline (spec): move the charge toward a target escapement,
+
+        tau_{t+1} = clip(tau_t + k * (X* - X_t) / K, 0, tau_max),   X_t = S_t - H_t,
+
+    with X* = x_target * K, and tau_init on an episode's first step. Everything comes
+    from observations:
+      - tau_t and H_t are the most recent charge and catch in the current observation;
+      - S_t is the stock in the previous observation, which the rule remembers. The current
+        observation holds only S_{t+1}, and recovering S_t from the growth curve would
+        need r, which the governor doesn't see.
+    On an episode's first step there is no X yet, so the rule charges tau_init. The spec
+    doesn't say what the first charge should be. Claude's call (2026-11-25) was to tune
+    it too, because a fixed 0 lets the unregulated first step nearly empty a low stock,
+    which would handicap this baseline unfairly. The rule forgets the remembered stock
+    when episode_start is set, or when the history is all zeros, which happens only right
+    after a reset. pilots/tune_baselines.py tunes k, x_target and tau_init.
+    """
+
+    def __init__(self, env, k: float, x_target: float, tau_init: float):
+        cfg = env.unwrapped.config
+        if k < 0:
+            raise ValueError(f"k must be non-negative, got {k}")
+        if not 0.0 <= x_target <= 1.0:
+            raise ValueError(f"x_target must be in [0, 1] (a fraction of K), got {x_target}")
+        if not 0.0 <= tau_init <= cfg.tau_max:
+            raise ValueError(f"tau_init must be in [0, {cfg.tau_max}], got {tau_init}")
+        self.k, self.x_target, self.tau_init = float(k), float(x_target), float(tau_init)
+        self._K, self._tau_max = cfg.carrying_capacity, cfg.tau_max
+        self._history_len = env.unwrapped.history_len
+        self._prev_stock: float | None = None
+
+    def predict(self, observation, state=None, episode_start=None, deterministic: bool = True):
+        o = np.asarray(observation, dtype=float).reshape(-1)
+        if (episode_start is not None and bool(np.any(episode_start))) or not o[1:].any():
+            self._prev_stock = None
+        stock = float(o[0]) * self._K
+        last_catch = float(o[1]) * self._K  # H_t
+        last_charge = float(o[1 + self._history_len]) * self._tau_max  # tau_t
+        if self._prev_stock is None:
+            tau = self.tau_init  # the first step: no escapement yet
+        else:
+            escapement = self._prev_stock - last_catch  # X_t = S_t - H_t
+            step = self.k * (self.x_target * self._K - escapement) / self._K
+            tau = float(np.clip(last_charge + step, 0.0, self._tau_max))
+        self._prev_stock = stock
+        return _action_from_charge(tau, self._tau_max), None
+
+
+# The baselines' tuned parameters: pilots/tune_baselines.py on validation seeds 10,100-10,299,
+# with the full grids and runner-ups in pilots/results/baselines.json.
+# tests/test_chosen_values.py keeps this dict equal to that file's winners.
+TUNED = {
+    "constant": {"tau": 1.45},
+    "stock_rule": {"s_lo": 0.2, "s_hi": 0.7, "tau_top": 3.0},
+    "adaptive": {"k": 8.0, "x_target": 0.5, "tau_init": 0.75},
+}
+
+
+def make_baselines(env) -> dict:
+    """The four baselines, with their tuned parameters, by name. Each call returns new
+    instances. AdaptiveFeedback remembers the last stock, so don't share one instance
+    between two envs that are stepped in turn."""
+    return {
+        "no_charge": ConstantCharge(env, 0.0),
+        "constant": ConstantCharge(env, **TUNED["constant"]),
+        "stock_rule": StockRule(env, **TUNED["stock_rule"]),
+        "adaptive": AdaptiveFeedback(env, **TUNED["adaptive"]),
+    }

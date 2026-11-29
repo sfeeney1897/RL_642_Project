@@ -71,8 +71,12 @@ ORDINARY = HarvesterType("ordinary", a_range=(0.02, 0.04), b_range=(0.03, 0.06))
 AGGRESSIVE = HarvesterType("aggressive", a_range=(0.04, 0.08), b_range=(0.02, 0.04))
 
 TRAINING = PopulationSpec("training", (ORDINARY, AGGRESSIVE), (0.75, 0.25))
-# The first zero-shot shift; the rest come with the evaluation-scenarios task (Nov 29).
+# The zero-shot shifts (fishery/scenarios.py): 50%, 75% and 100% aggressive. The last one is
+# also where the newcomers come from in the aggressive-entry scenario. Added by Claude on
+# 2026-11-25, except AGGRESSIVE_HEAVY (Nov 21).
+MIXED_50 = PopulationSpec("mixed_50", (ORDINARY, AGGRESSIVE), (0.5, 0.5))
 AGGRESSIVE_HEAVY = PopulationSpec("aggressive_heavy", (ORDINARY, AGGRESSIVE), (0.25, 0.75))
+AGGRESSIVE_ONLY = PopulationSpec("aggressive_only", (AGGRESSIVE,), (1.0,))
 
 
 def sample_population(
