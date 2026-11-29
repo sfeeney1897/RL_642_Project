@@ -1,0 +1,66 @@
+{
+  "created": "2026-11-28T19:12:53",
+  "started": "2026-11-28T13:31:27",
+  "command": "python -m experiments.main_runs --algo recurrent_ppo --hparams tuning/results/recurrent_ppo_hparams.json",
+  "git": {
+    "commit": "78e25a5b7d861c16ae707c2c73f8426319b1b31c",
+    "branch": "sean-tuning",
+    "dirty": false
+  },
+  "algo": "recurrent_ppo",
+  "timesteps": 1000000,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "hparams": {
+    "learning_rate": 0.0001
+  },
+  "hparams_source": "tuning\\results\\recurrent_ppo_hparams.json",
+  "runs": [
+    {
+      "seed": 0,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\recurrent_ppo\\seed0",
+      "wall_clock_seconds": 20418.962947099964,
+      "env_steps": 1000064,
+      "env_steps_per_second": 48.97721801988165,
+      "finished": "2026-11-28T19:11:54"
+    },
+    {
+      "seed": 1,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\recurrent_ppo\\seed1",
+      "wall_clock_seconds": 20447.029204800026,
+      "env_steps": 1000064,
+      "env_steps_per_second": 48.90999029654786,
+      "finished": "2026-11-28T19:12:22"
+    },
+    {
+      "seed": 2,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\recurrent_ppo\\seed2",
+      "wall_clock_seconds": 20477.049851600023,
+      "env_steps": 1000064,
+      "env_steps_per_second": 48.83828516547063,
+      "finished": "2026-11-28T19:12:52"
+    },
+    {
+      "seed": 3,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\recurrent_ppo\\seed3",
+      "wall_clock_seconds": 20432.26956029999,
+      "env_steps": 1000064,
+      "env_steps_per_second": 48.94532137257673,
+      "finished": "2026-11-28T19:12:08"
+    },
+    {
+      "seed": 4,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\recurrent_ppo\\seed4",
+      "wall_clock_seconds": 20403.889997600025,
+      "env_steps": 1000064,
+      "env_steps_per_second": 49.01339892136406,
+      "finished": "2026-11-28T19:11:39"
+    }
+  ],
+  "failed_seeds": []
+}
