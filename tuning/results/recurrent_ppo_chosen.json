@@ -1,0 +1,127 @@
+{
+  "created": "2026-11-28T13:07:37",
+  "command": "python -m tuning.tune --algo recurrent_ppo --workers 8",
+  "git": {
+    "commit": "a915c31328f2a3f096a4e779fe9d4c72a444285a",
+    "branch": "sean-tuning",
+    "dirty": false
+  },
+  "timesteps": 300000,
+  "train_seeds": [
+    1000
+  ],
+  "val_seeds": "10100-10299 (200 episodes, deterministic)",
+  "curve_episodes": 100,
+  "checkpoint_freq": 100000,
+  "base_hparams": {},
+  "algo": "recurrent_ppo",
+  "method": "one factor at a time around the library defaults; score = mean discounted return (gamma 0.99) of the final deterministic policy on the validation seeds, averaged over the training seeds; trials on the training mix only",
+  "rule": "best mean return, unless its paired lead over the default is within 2 SE",
+  "library_defaults": {
+    "learning_rate": 0.0003,
+    "n_steps": 128,
+    "lstm_hidden_size": 256,
+    "ent_coef": 0.0,
+    "gae_lambda": 0.95
+  },
+  "search_space": {
+    "learning_rate": [
+      0.0001,
+      0.001
+    ],
+    "n_steps": [
+      256,
+      512
+    ],
+    "lstm_hidden_size": [
+      64
+    ],
+    "ent_coef": [
+      0.01
+    ],
+    "gae_lambda": [
+      0.9
+    ]
+  },
+  "n_trials": 8,
+  "n_training_runs": 8,
+  "ranking": [
+    {
+      "trial": "learning_rate-0.0001",
+      "return_mean": 8.588410620720767,
+      "return_se": 0.03529655904838982,
+      "diff_vs_default": 2.4638197677661107,
+      "diff_se": 1.016028504326741,
+      "seed_means": "[8.5884]",
+      "depletion_rate": 0.0
+    },
+    {
+      "trial": "lstm_hidden_size-64",
+      "return_mean": 8.039399182479531,
+      "return_se": 0.49210387389915833,
+      "diff_vs_default": 1.9148083295248761,
+      "diff_se": 0.8983621631249409,
+      "seed_means": "[8.0394]",
+      "depletion_rate": 0.005
+    },
+    {
+      "trial": "n_steps-256",
+      "return_mean": 6.754478160657202,
+      "return_se": 0.9183138473980086,
+      "diff_vs_default": 0.6298873077025459,
+      "diff_se": 0.4078758422141506,
+      "seed_means": "[6.7545]",
+      "depletion_rate": 0.025
+    },
+    {
+      "trial": "default",
+      "return_mean": 6.124590852954655,
+      "return_se": 1.0309183166957292,
+      "diff_vs_default": 0.0,
+      "diff_se": 0.0,
+      "seed_means": "[6.1246]",
+      "depletion_rate": 0.025
+    },
+    {
+      "trial": "n_steps-512",
+      "return_mean": -4.736270141483891,
+      "return_se": 0.5856175958451023,
+      "diff_vs_default": -10.860860994438546,
+      "diff_se": 0.9936381800570762,
+      "seed_means": "[-4.7363]",
+      "depletion_rate": 0.065
+    },
+    {
+      "trial": "ent_coef-0.01",
+      "return_mean": -5.835654272314207,
+      "return_se": 1.3843774444513808,
+      "diff_vs_default": -11.960245125268862,
+      "diff_se": 1.3906312724886192,
+      "seed_means": "[-5.8357]",
+      "depletion_rate": 0.06
+    },
+    {
+      "trial": "gae_lambda-0.9",
+      "return_mean": -6.801494948712769,
+      "return_se": 1.8785076648185313,
+      "diff_vs_default": -12.926085801667424,
+      "diff_se": 1.7070240485950656,
+      "seed_means": "[-6.8015]",
+      "depletion_rate": 0.145
+    },
+    {
+      "trial": "learning_rate-0.001",
+      "return_mean": -15.77200654499613,
+      "return_se": 2.3945826668363446,
+      "diff_vs_default": -21.896597397950785,
+      "diff_se": 2.2724971975311092,
+      "seed_means": "[-15.772]",
+      "depletion_rate": 0.27
+    }
+  ],
+  "chosen_trial": "learning_rate-0.0001",
+  "chosen_hparams": {
+    "learning_rate": 0.0001
+  },
+  "reason": "learning_rate-0.0001 beats the default by 2.464 (more than 2 SE = 2.032)"
+}
