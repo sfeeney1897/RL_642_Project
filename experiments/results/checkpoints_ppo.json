@@ -1,0 +1,76 @@
+{
+  "created": "2026-11-29T12:09:12",
+  "command": "python -m experiments.select_checkpoints --algo ppo",
+  "git": {
+    "commit": "058cf2bed8b1383e100b52fa6485c80d63919453",
+    "branch": "sean-tuning",
+    "dirty": false
+  },
+  "algo": "ppo",
+  "rule": "for each seed, the saved policy (checkpoints every 100k env steps, plus the final model) with the best mean discounted return (gamma 0.99) on the validation seeds, deterministic, training mix; ties go to the later policy",
+  "decided": "2026-11-29, after the main runs; the plan had been to evaluate the final policies",
+  "val_seeds": "10100-10299 (200 episodes)",
+  "n_policies_scored": 55,
+  "picks": [
+    {
+      "seed": 0,
+      "run_dir": "seed0",
+      "checkpoint": "model_400000_steps",
+      "load_run_checkpoint": "model_400000_steps",
+      "steps": 400000,
+      "return_mean": 8.692729602748871,
+      "return_se": 0.0409039015652249,
+      "depletion_rate": 0.0,
+      "final_return_mean": 8.575051719422397,
+      "final_depletion_rate": 0.005
+    },
+    {
+      "seed": 1,
+      "run_dir": "seed1",
+      "checkpoint": "model_800000_steps",
+      "load_run_checkpoint": "model_800000_steps",
+      "steps": 800000,
+      "return_mean": 8.669548838104822,
+      "return_se": 0.050596004016365874,
+      "depletion_rate": 0.005,
+      "final_return_mean": 8.65071998807488,
+      "final_depletion_rate": 0.005
+    },
+    {
+      "seed": 2,
+      "run_dir": "seed2",
+      "checkpoint": "model_200000_steps",
+      "load_run_checkpoint": "model_200000_steps",
+      "steps": 200000,
+      "return_mean": 8.613252157164247,
+      "return_se": 0.040562515669182286,
+      "depletion_rate": 0.0,
+      "final_return_mean": 8.515192847298984,
+      "final_depletion_rate": 0.005
+    },
+    {
+      "seed": 3,
+      "run_dir": "seed3",
+      "checkpoint": "model_600000_steps",
+      "load_run_checkpoint": "model_600000_steps",
+      "steps": 600000,
+      "return_mean": 8.716018363919073,
+      "return_se": 0.04153375179903296,
+      "depletion_rate": 0.0,
+      "final_return_mean": 8.678814216260623,
+      "final_depletion_rate": 0.005
+    },
+    {
+      "seed": 4,
+      "run_dir": "seed4",
+      "checkpoint": "model_100000_steps",
+      "load_run_checkpoint": "model_100000_steps",
+      "steps": 100000,
+      "return_mean": 8.705675931754456,
+      "return_se": 0.0392855443309968,
+      "depletion_rate": 0.0,
+      "final_return_mean": 8.587506167037123,
+      "final_depletion_rate": 0.005
+    }
+  ]
+}
