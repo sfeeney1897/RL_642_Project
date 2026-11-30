@@ -1,0 +1,155 @@
+"""Statistics for the held-out evaluation: error bars that keep seed and episode variation apart.
+
+Usage, from the repo root with the `fishery` conda env active, after experiments.evaluate:
+
+    python -m experiments.stats                 # the 200-step evaluation
+    python -m experiments.stats --max-steps 400
+
+The design is crossed. Every training seed of a governor plays the same held-out episodes,
+and so does every baseline and reference. So the returns of one controller in one scenario
+form a matrix Y (training seeds x episodes), with one row for a controller with no training
+seeds. For its mean, or for a difference between two controllers:
+
+- seed_se: the spread of the per-seed means over seeds, sd / sqrt(S). It's 0 for a
+  difference between two unseeded controllers. For a difference between two governors,
+  whose seeds are separate runs, the two seed variances add.
+- episode_se: the spread of the per-episode values (each first averaged over seeds) over
+  episodes, sd / sqrt(E). Differences are paired by episode, which removes the variation
+  every controller shares (the fleet and the starting stock).
+- total_se: sqrt(seed_se^2 + episode_se^2).
+- ci_lo, ci_hi: a 95% percentile interval from a two-way bootstrap. Each replicate
+  resamples the training seeds (separately for each governor) and the episodes (once,
+  shared by every controller in the comparison). With 5 seeds the seed part of the
+  interval is rough; the report should say so.
+
+Output: experiments/results/stats_<tag>.csv, one row per (scenario, quantity), where a
+quantity is a controller's mean return ("ppo") or a difference ("recurrent_ppo - stock_rule").
+
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from experiments.main_runs import RESULTS_DIR
+
+N_BOOT = 10_000
+BOOT_SEED = 0
+METRIC = "discounted_return"
+
+# The controllers whose mean gets a row, and the differences that do (a minus b).
+MEANS = ("recurrent_ppo", "ppo", "recurrent_ppo_final", "ppo_final", "stock_rule", "adaptive",
+         "fleet_blind", "constant", "no_charge", "informed", "informed_frozen")
+DIFFS = (
+    ("recurrent_ppo", "stock_rule"),
+    ("ppo", "stock_rule"),
+    ("recurrent_ppo", "ppo"),
+    ("recurrent_ppo", "informed"),
+    ("ppo", "informed"),
+    ("stock_rule", "informed"),
+    ("adaptive", "informed"),
+    ("recurrent_ppo", "recurrent_ppo_final"),
+    ("ppo", "ppo_final"),
+)
+
+
+def matrices(episodes: pd.DataFrame, metric: str = METRIC) -> dict[tuple[str, str], np.ndarray]:
+    """{(scenario, controller): Y}, with Y of shape (training seeds, episodes) and the
+    episodes in the same (sorted) order for every controller."""
+    ep = episodes.assign(train_seed=episodes["train_seed"].fillna(-1).astype(int))
+    out = {}
+    for (scenario, controller), g in ep.groupby(["scenario", "controller"], sort=False):
+        y = g.pivot(index="train_seed", columns="episode_seed", values=metric).sort_index(axis=1)
+        if y.isna().any().any():
+            raise ValueError(f"{scenario}/{controller}: not every seed played every episode")
+        out[(scenario, controller)] = y
+    return out
+
+
+def _seed_var(y: np.ndarray) -> float:
+    """Variance of the mean over seeds of y's per-seed means; 0 with one seed (unseeded)."""
+    s = y.shape[0]
+    return float(y.mean(axis=1).var(ddof=1) / s) if s > 1 else 0.0
+
+
+def crossed_stats(a: np.ndarray, b: np.ndarray | None = None, n_boot: int = N_BOOT,
+                  rng: np.random.Generator | None = None) -> dict[str, float]:
+    """Mean of a, or of a - b, with seed, episode and total SEs and a two-way bootstrap CI.
+    a, b: (seeds, episodes) arrays on the same episodes; b may be None."""
+    rng = np.random.default_rng(BOOT_SEED) if rng is None else rng
+    a = np.asarray(a, dtype=float)
+    b = None if b is None else np.asarray(b, dtype=float)
+    E = a.shape[1]
+    if b is not None and b.shape[1] != E:
+        raise ValueError("a and b must cover the same episodes")
+    per_episode = a.mean(axis=0) - (0.0 if b is None else b.mean(axis=0))
+    seed_var = _seed_var(a) + (0.0 if b is None else _seed_var(b))
+    episode_se = float(per_episode.std(ddof=1) / np.sqrt(E))
+
+    # Two-way bootstrap with multinomial weights: a replicate's mean is w_s @ Y @ w_e.
+    w_e = rng.multinomial(E, np.full(E, 1.0 / E), size=n_boot) / E  # (B, E), shared
+
+    def boot_mean(y):
+        S = y.shape[0]
+        w_s = rng.multinomial(S, np.full(S, 1.0 / S), size=n_boot) / S if S > 1 else np.ones((n_boot, 1))
+        return ((w_s @ y) * w_e).sum(axis=1)
+
+    reps = boot_mean(a) - (0.0 if b is None else boot_mean(b))
+    seed_se = float(np.sqrt(seed_var))
+    return {
+        "mean": float(per_episode.mean()),
+        "seed_se": seed_se,
+        "episode_se": episode_se,
+        "total_se": float(np.sqrt(seed_var + episode_se ** 2)),
+        "ci_lo": float(np.quantile(reps, 0.025)),
+        "ci_hi": float(np.quantile(reps, 0.975)),
+        "n_train_seeds_a": int(a.shape[0]),
+        "n_train_seeds_b": int(b.shape[0]) if b is not None else 0,
+        "n_episodes": int(E),
+    }
+
+
+def compute_stats(episodes: pd.DataFrame, n_boot: int = N_BOOT, metric: str = METRIC) -> pd.DataFrame:
+    mats = matrices(episodes, metric)
+    scenarios = list(dict.fromkeys(episodes["scenario"]))
+    rng = np.random.default_rng(BOOT_SEED)
+    rows = []
+    for scenario in scenarios:
+        for c in MEANS:
+            if (scenario, c) in mats:
+                rows.append({"scenario": scenario, "quantity": c, "a": c, "b": None,
+                             **crossed_stats(mats[(scenario, c)].to_numpy(), None, n_boot, rng)})
+        for a, b in DIFFS:
+            if (scenario, a) in mats and (scenario, b) in mats:
+                ya, yb = mats[(scenario, a)], mats[(scenario, b)]
+                if list(ya.columns) != list(yb.columns):
+                    raise ValueError(f"{scenario}: {a} and {b} played different episodes")
+                rows.append({"scenario": scenario, "quantity": f"{a} - {b}", "a": a, "b": b,
+                             **crossed_stats(ya.to_numpy(), yb.to_numpy(), n_boot, rng)})
+    out = pd.DataFrame(rows)
+    out.insert(2, "metric", metric)
+    return out
+
+
+def main(argv: list[str] | None = None) -> pd.DataFrame:
+    parser = argparse.ArgumentParser(description="Seed- and episode-level statistics of the evaluation.")
+    parser.add_argument("--max-steps", type=int, default=200)
+    parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument("--n-boot", type=int, default=N_BOOT)
+    args = parser.parse_args(argv)
+    tag = f"h{args.max_steps}"
+    episodes = pd.read_csv(args.results_dir / f"eval_{tag}_episodes.csv.gz")
+    stats = compute_stats(episodes, args.n_boot)
+    stats.to_csv(args.results_dir / f"stats_{tag}.csv", index=False)
+    diffs = stats[stats["b"].notna()]
+    print(diffs.pivot(index="quantity", columns="scenario", values="mean").round(3).to_string())
+    return stats
+
+
+if __name__ == "__main__":
+    main()
