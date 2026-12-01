@@ -1,0 +1,64 @@
+{
+  "created": "2026-11-28T13:31:22",
+  "started": "2026-11-28T13:08:22",
+  "command": "python -m experiments.main_runs --algo ppo --hparams tuning/results/ppo_hparams.json",
+  "git": {
+    "commit": "a915c31328f2a3f096a4e779fe9d4c72a444285a",
+    "branch": "sean-tuning",
+    "dirty": false
+  },
+  "algo": "ppo",
+  "timesteps": 1000000,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "hparams": {},
+  "hparams_source": "tuning\\results\\ppo_hparams.json",
+  "runs": [
+    {
+      "seed": 0,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\ppo\\seed0",
+      "wall_clock_seconds": 1358.7636735000124,
+      "env_steps": 1001472,
+      "env_steps_per_second": 737.0464927284435,
+      "finished": "2026-11-28T13:31:13"
+    },
+    {
+      "seed": 1,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\ppo\\seed1",
+      "wall_clock_seconds": 1363.368363000016,
+      "env_steps": 1001472,
+      "env_steps_per_second": 734.5571653110072,
+      "finished": "2026-11-28T13:31:18"
+    },
+    {
+      "seed": 2,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\ppo\\seed2",
+      "wall_clock_seconds": 1366.4695065999986,
+      "env_steps": 1001472,
+      "env_steps_per_second": 732.8901195108463,
+      "finished": "2026-11-28T13:31:21"
+    },
+    {
+      "seed": 3,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\ppo\\seed3",
+      "wall_clock_seconds": 1364.6823427999916,
+      "env_steps": 1001472,
+      "env_steps_per_second": 733.8498994170515,
+      "finished": "2026-11-28T13:31:19"
+    },
+    {
+      "seed": 4,
+      "run_dir": "C:\\Users\\sfeen\\Documents\\TAMU PhD\\Semesters\\Fall 2026\\Deep RL\\project\\runs\\main\\ppo\\seed4",
+      "wall_clock_seconds": 1361.9705987999914,
+      "env_steps": 1001472,
+      "env_steps_per_second": 735.311027185447,
+      "finished": "2026-11-28T13:31:17"
+    }
+  ],
+  "failed_seeds": []
+}

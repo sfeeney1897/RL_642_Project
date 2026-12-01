@@ -1,0 +1,206 @@
+{
+  "created": "2026-11-25T18:53:56",
+  "git": {
+    "commit": "0c6706b4cf7be2ed3394530c52a3bb09864d4b6e",
+    "dirty": false
+  },
+  "command": "python -m pilots.tune_baselines --episodes 200",
+  "design": "docs/design/baselines-and-scenarios.md",
+  "scenario": "training (TRAINING mix, FisheryConfig defaults)",
+  "seeds": "10100-10299 (validation)",
+  "objective": "mean discounted return, gamma = 0.99",
+  "runtime_seconds": 344.9,
+  "baselines": {
+    "constant": {
+      "trials": 61,
+      "grid": {
+        "tau": [
+          0.0,
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0,
+          1.05,
+          1.1,
+          1.15,
+          1.2,
+          1.25,
+          1.3,
+          1.35,
+          1.4,
+          1.45,
+          1.5,
+          1.55,
+          1.6,
+          1.65,
+          1.7,
+          1.75,
+          1.8,
+          1.85,
+          1.9,
+          1.95,
+          2.0,
+          2.05,
+          2.1,
+          2.15,
+          2.2,
+          2.25,
+          2.3,
+          2.35,
+          2.4,
+          2.45,
+          2.5,
+          2.55,
+          2.6,
+          2.65,
+          2.7,
+          2.75,
+          2.8,
+          2.85,
+          2.9,
+          2.95,
+          3.0
+        ]
+      },
+      "chosen": {
+        "tau": 1.45
+      },
+      "return_mean": -0.3563248008402146,
+      "return_se": 0.6251404718645,
+      "runner_up": {
+        "params": {
+          "tau": 1.5
+        },
+        "return_mean": -0.6102650509331551,
+        "gap": 0.25394025009294047
+      },
+      "on_grid_edge": []
+    },
+    "stock_rule": {
+      "trials": 260,
+      "grid": {
+        "s_lo": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7
+        ],
+        "s_hi": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "tau_top": [
+          1.0,
+          1.5,
+          2.0,
+          2.5,
+          3.0
+        ]
+      },
+      "chosen": {
+        "s_lo": 0.2,
+        "s_hi": 0.7,
+        "tau_top": 3.0
+      },
+      "return_mean": 8.647364274534548,
+      "return_se": 0.04266646909152967,
+      "runner_up": {
+        "params": {
+          "s_lo": 0.3,
+          "s_hi": 0.7,
+          "tau_top": 2.5
+        },
+        "return_mean": 8.634700947560644,
+        "gap": 0.012663326973903821
+      },
+      "on_grid_edge": [
+        "tau_top"
+      ]
+    },
+    "adaptive": {
+      "trials": 175,
+      "grid": {
+        "k": [
+          0.5,
+          1.0,
+          2.0,
+          4.0,
+          8.0,
+          16.0,
+          32.0
+        ],
+        "x_target": [
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7
+        ],
+        "tau_init": [
+          0.0,
+          0.75,
+          1.5,
+          2.25,
+          3.0
+        ]
+      },
+      "chosen": {
+        "k": 8.0,
+        "x_target": 0.5,
+        "tau_init": 0.75
+      },
+      "return_mean": 8.121847558808504,
+      "return_se": 0.06904777694102371,
+      "runner_up": {
+        "params": {
+          "k": 8.0,
+          "x_target": 0.5,
+          "tau_init": 1.5
+        },
+        "return_mean": 8.083471776914102,
+        "gap": 0.03837578189440194
+      },
+      "on_grid_edge": []
+    },
+    "no_charge": {
+      "return_mean": -84.29330036587689,
+      "return_se": 0.10867439415110748
+    },
+    "informed": {
+      "return_mean": 8.757015555853592,
+      "return_se": 0.039668702142290624
+    },
+    "fleet_blind": {
+      "return_mean": 8.649618942448713,
+      "return_se": 0.041769437076832124
+    }
+  }
+}

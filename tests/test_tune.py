@@ -1,0 +1,257 @@
+"""Tests for tuning/tune.py, experiments/main_runs.py and training/parallel.py, using tiny
+step budgets (this checks the plumbing and the choosing rule, not learning).
+
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request.
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import tuning.tune as tune_mod
+from experiments.main_runs import main as main_runs_cli
+from experiments.main_runs import main_runs
+from training.parallel import run_jobs
+from training.train import read_run_config
+from tuning.tune import SEARCH_SPACE, Trial, choose, make_trials, summarize, tune
+
+TINY_PPO = {"n_steps": 64, "batch_size": 32, "n_epochs": 1}
+TINY_RPPO = {"n_steps": 32, "batch_size": 32, "n_epochs": 1}
+
+
+# --- trials ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("algo", sorted(SEARCH_SPACE))
+def test_trials_are_the_default_plus_one_per_value(algo):
+    trials = make_trials(algo)
+    assert trials[0] == Trial("default", None, None, {})
+    assert len(trials) == 1 + sum(len(v) for v in SEARCH_SPACE[algo].values()) == 8
+    assert len({t.name for t in trials}) == len(trials)
+    for t in trials[1:]:
+        assert len(t.hparams) == 1  # exactly one factor changed
+
+
+def test_policy_kwargs_factors_go_inside_policy_kwargs():
+    by_name = {t.name: t for t in make_trials("ppo") + make_trials("recurrent_ppo")}
+    assert by_name["net_arch-128x128"].hparams == {"policy_kwargs": {"net_arch": [128, 128]}}
+    assert by_name["lstm_hidden_size-64"].hparams == {"policy_kwargs": {"lstm_hidden_size": 64}}
+    assert by_name["learning_rate-0.0001"].hparams == {"learning_rate": 1e-4}
+
+
+# --- choosing --------------------------------------------------------------------------------
+
+
+def _fake(trial, seed, returns):
+    return {"trial": trial, "seed": seed, "val_seeds": list(range(len(returns))), "returns": list(returns),
+            "depleted": [False] * len(returns), "env_steps_per_second": 100.0, "wall_clock_seconds": 3600.0}
+
+
+def _summary(lead, noise=0.1, n=200):
+    rng = np.random.default_rng(0)
+    base = rng.normal(8.0, 1.0, n)  # episode-to-episode variation, shared by every trial
+    trials = [Trial("default", None, None, {}), Trial("x-1", "x", 1, {"x": 1})]
+    results = [
+        _fake("default", 0, base + rng.normal(0, noise, n)), _fake("default", 1, base + rng.normal(0, noise, n)),
+        _fake("x-1", 0, base + lead + rng.normal(0, noise, n)), _fake("x-1", 1, base + lead + rng.normal(0, noise, n)),
+    ]
+    return summarize(trials, results)
+
+
+def test_clear_winner_is_chosen():
+    chosen, reason = choose(_summary(lead=0.5))
+    assert chosen == "x-1" and "beats the default" in reason
+
+
+def test_lead_within_two_se_keeps_the_default():
+    summary = _summary(lead=0.005)
+    row = summary.set_index("trial").loc["x-1"]
+    assert 0 < row["diff_vs_default"] < 2 * row["diff_se"]
+    chosen, reason = choose(summary)
+    assert chosen == "default" and "within 2 SE" in reason
+
+
+def test_worse_trial_keeps_the_default():
+    assert choose(_summary(lead=-0.5))[0] == "default"
+
+
+def test_paired_se_is_much_smaller_than_the_episode_spread():
+    row = _summary(lead=0.1).set_index("trial").loc["x-1"]
+    assert row["diff_se"] < row["return_se"] / 5  # pairing removes the shared episode variation
+
+
+def test_summary_rejects_mismatched_validation_seeds():
+    trials = [Trial("default", None, None, {}), Trial("x-1", "x", 1, {"x": 1})]
+    bad = _fake("x-1", 0, [1.0, 2.0, 3.0])
+    bad["val_seeds"] = [7, 8, 9]
+    with pytest.raises(ValueError, match="different validation seeds"):
+        summarize(trials, [_fake("default", 0, [1.0, 2.0, 3.0]), bad])
+
+
+# --- end to end, tiny ------------------------------------------------------------------------
+
+
+def _tiny_tune(tmp_path, algo="ppo", base=TINY_PPO, space=None, seeds=(5,)):
+    trials = make_trials(algo, space or {"learning_rate": [1e-3]})
+    return tune(algo, timesteps=128, train_seeds=seeds, val_seeds=range(10_100, 10_103), curve_episodes=2,
+                trials=trials, base_hparams=base, out_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                checkpoint_freq=64, command="test")
+
+
+def test_tiny_ppo_tuning_writes_every_output(tmp_path):
+    record = _tiny_tune(tmp_path, seeds=(5, 6))
+    res = tmp_path / "results"
+    for name in ("trials.csv", "curves.csv", "summary.csv", "chosen.json", "hparams.json"):
+        assert (res / f"ppo_{name}").is_file()
+    assert record["n_trials"] == 2 and record["n_training_runs"] == 4
+    assert record["search_space"] == {"learning_rate": [1e-3]}
+    assert record["chosen_trial"] in ("default", "learning_rate-0.001")
+    chosen_trial = next(t for t in make_trials("ppo", {"learning_rate": [1e-3]}) if t.name == record["chosen_trial"])
+    assert json.loads((res / "ppo_hparams.json").read_text()) == chosen_trial.hparams
+    assert record["val_seeds"].startswith("10100-10102")
+
+    trials = pd.read_csv(res / "ppo_trials.csv")
+    assert len(trials) == 4 and set(trials["seed"]) == {5, 6}
+    curves = pd.read_csv(res / "ppo_curves.csv")
+    assert {64, 128} <= set(curves["steps"])  # checkpoints at 64 and 128 steps, plus the final policy
+
+    # The trial's own setting reached training, on top of the tiny base.
+    cfg = read_run_config(tmp_path / "runs" / "ppo" / "learning_rate-0.001_seed5")
+    assert cfg["hparams"]["learning_rate"] == 1e-3 and cfg["hparams"]["n_steps"] == 64
+
+
+def test_rerun_reuses_finished_runs(tmp_path, monkeypatch):
+    _tiny_tune(tmp_path)
+
+    def no_training(*args, **kwargs):
+        raise AssertionError("a finished run was trained again")
+
+    monkeypatch.setattr(tune_mod, "train", no_training)
+    _tiny_tune(tmp_path)  # every eval.json exists, so nothing trains
+
+
+def test_interrupted_run_is_set_aside_not_deleted(tmp_path):
+    partial = tmp_path / "runs" / "ppo" / "default_seed5"
+    partial.mkdir(parents=True)
+    (partial / "marker.txt").write_text("unfinished")
+    _tiny_tune(tmp_path)
+    kept = list((tmp_path / "runs" / "ppo").glob("default_seed5.incomplete-*"))
+    assert len(kept) == 1 and (kept[0] / "marker.txt").read_text() == "unfinished"
+    assert (partial / "eval.json").is_file()
+
+
+def test_select_only_trains_nothing(tmp_path, monkeypatch):
+    _tiny_tune(tmp_path)
+    monkeypatch.setattr(tune_mod, "run_jobs", lambda *a, **k: pytest.fail("select_only ran jobs"))
+    trials = make_trials("ppo", {"learning_rate": [1e-3]})
+    record = tune("ppo", timesteps=128, train_seeds=(5,), val_seeds=range(10_100, 10_103), curve_episodes=2,
+                  trials=trials, base_hparams=TINY_PPO, out_root=tmp_path / "runs",
+                  results_dir=tmp_path / "results", select_only=True)
+    assert record["n_training_runs"] == 2
+
+
+def test_tiny_recurrent_tuning_merges_policy_kwargs(tmp_path):
+    base = {**TINY_RPPO, "policy_kwargs": {"n_lstm_layers": 1}}
+    _tiny_tune(tmp_path, algo="recurrent_ppo", base=base, space={"lstm_hidden_size": [16]})
+    cfg = read_run_config(tmp_path / "runs" / "recurrent_ppo" / "lstm_hidden_size-16_seed5")
+    assert cfg["history_len"] == 1
+    assert cfg["hparams"]["policy_kwargs"] == {"n_lstm_layers": 1, "lstm_hidden_size": 16}
+
+
+def test_dry_run_lists_trials(capsys):
+    assert tune_mod.main(["--algo", "recurrent_ppo", "--dry-run"]) == {}
+    out = capsys.readouterr().out
+    assert "lstm_hidden_size-64" in out and "8 trials x 1 seeds = 8 runs" in out
+    assert tune_mod.main(["--algo", "ppo", "--dry-run"]) == {}
+    assert "8 trials x 2 seeds = 16 runs" in capsys.readouterr().out
+
+
+def test_budgets_per_algo():
+    assert tune_mod.TRAIN_SEEDS == {"ppo": (1000, 1001), "recurrent_ppo": (1000,)}
+    assert tune_mod.DEFAULT_TIMESTEPS == {"ppo": 1_000_000, "recurrent_ppo": 300_000}
+
+
+def test_one_training_seed_still_gives_a_paired_se():
+    trials = [Trial("default", None, None, {}), Trial("x-1", "x", 1, {"x": 1})]
+    rng = np.random.default_rng(1)
+    base = rng.normal(8.0, 1.0, 50)
+    summary = summarize(trials, [_fake("default", 0, base), _fake("x-1", 0, base + 0.3 + rng.normal(0, 0.1, 50))])
+    row = summary.set_index("trial").loc["x-1"]
+    assert row["n_train_seeds"] == 1 and row["diff_se"] > 0
+    assert choose(summary)[0] == "x-1"
+
+
+# --- main runs -------------------------------------------------------------------------------
+
+
+def test_main_runs_trains_each_seed_once(tmp_path):
+    kwargs = dict(seeds=[0, 1], timesteps=64, workers=1, out_root=tmp_path / "runs",
+                  results_dir=tmp_path / "results", checkpoint_freq=64)
+    manifest = main_runs("ppo", TINY_PPO, hparams_source="tiny", **kwargs)
+    assert [r["seed"] for r in manifest["runs"]] == [0, 1] and manifest["failed_seeds"] == []
+    assert manifest["hparams"] == TINY_PPO and manifest["timesteps"] == 64
+    saved = json.loads((tmp_path / "results" / "main_runs_ppo.json").read_text())
+    assert saved["runs"][0]["run_dir"].endswith("seed0")
+    mtime = (tmp_path / "runs" / "ppo" / "seed0" / "model.zip").stat().st_mtime
+    main_runs("ppo", TINY_PPO, **kwargs)  # finished seeds are skipped
+    assert (tmp_path / "runs" / "ppo" / "seed0" / "model.zip").stat().st_mtime == mtime
+
+
+def test_main_runs_cli_reads_the_hparams_file(tmp_path):
+    hp = tmp_path / "hp.json"
+    hp.write_text(json.dumps(TINY_RPPO))
+    manifest = main_runs_cli(["--algo", "recurrent_ppo", "--hparams", str(hp), "--seeds", "3", "--timesteps", "32",
+                              "--workers", "1", "--out-root", str(tmp_path / "runs"),
+                              "--results-dir", str(tmp_path / "results")])
+    assert manifest["hparams_source"] == str(hp) and manifest["seeds"] == [3]
+    assert read_run_config(tmp_path / "runs" / "recurrent_ppo" / "seed3")["hparams"]["n_steps"] == 32
+
+
+# --- parallel runner -------------------------------------------------------------------------
+
+
+def test_run_jobs_in_parallel_processes_keeps_job_order():
+    assert run_jobs(dict, [{"a": 1}, {"b": 2}, {"c": 3}], workers=2) == [{"a": 1}, {"b": 2}, {"c": 3}]
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_run_jobs_returns_failures_instead_of_raising(workers):
+    seen = []
+    results = run_jobs(int, [{"x": "not a keyword int accepts"}], workers=workers,
+                       on_done=lambda job, r: seen.append(r))
+    assert isinstance(results[0], TypeError) and isinstance(seen[0], TypeError)
+
+
+# --- checkpoint selection --------------------------------------------------------------------
+
+
+def test_pick_takes_the_best_and_breaks_ties_late():
+    from experiments.select_checkpoints import pick
+    rows = pd.DataFrame({"policy": ["a", "b", "c"], "steps": [1, 2, 3], "return_mean": [8.0, 8.5, 8.5]})
+    assert pick(rows)["policy"] == "c"
+    rows.loc[2, "return_mean"] = 1.0
+    assert pick(rows)["policy"] == "b"
+
+
+@pytest.mark.parametrize("algo,hp", [("ppo", TINY_PPO), ("recurrent_ppo", TINY_RPPO)])
+def test_select_checkpoints_scores_every_policy(tmp_path, algo, hp):
+    from experiments.select_checkpoints import FINAL, load_picks, select_checkpoints
+    main_runs(algo, hp, seeds=[0, 1], timesteps=128, workers=1, out_root=tmp_path / "runs",
+              results_dir=tmp_path / "results", checkpoint_freq=64)
+    (tmp_path / "runs" / algo / "seed1.incomplete-20261129-000000").mkdir()  # must be skipped
+    record = select_checkpoints(algo, runs_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                                val_seeds=range(10_100, 10_103), workers=1)
+    table = pd.read_csv(tmp_path / "results" / f"checkpoints_{algo}.csv")
+    assert set(table["policy"]) == {"model_64_steps", "model_128_steps", FINAL}
+    assert len(table) == 6 and record["n_policies_scored"] == 6
+    for p in record["picks"]:
+        rows = table[table["seed"] == p["seed"]]
+        assert p["return_mean"] == rows["return_mean"].max()
+        assert p["final_return_mean"] == rows.loc[rows["policy"] == FINAL, "return_mean"].item()
+    picks = load_picks(algo, tmp_path / "results")
+    assert set(picks) == {0, 1}
+    assert all(v is None or v.startswith("model_") for v in picks.values())

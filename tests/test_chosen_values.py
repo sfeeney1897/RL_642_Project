@@ -29,3 +29,10 @@ def test_the_sweep_passed_and_logged_a_reason_for_every_choice():
     assert CHOSEN["confirmation"]["passes"]
     for name, decision in CHOSEN["decisions"].items():
         assert decision["ok"] and decision["reason"], name
+
+
+def test_the_tuned_baselines_are_the_ones_the_tuning_chose():
+    from fishery.controllers import TUNED
+
+    tuned = json.loads((Path(__file__).resolve().parent.parent / "pilots" / "results" / "baselines.json").read_text())
+    assert TUNED == {name: tuned["baselines"][name]["chosen"] for name in TUNED}

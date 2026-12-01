@@ -11,6 +11,8 @@ from fishery.env import FisheryEnv
 from fishery.populations import (
     AGGRESSIVE,
     AGGRESSIVE_HEAVY,
+    AGGRESSIVE_ONLY,
+    MIXED_50,
     ORDINARY,
     TRAINING,
     HarvesterType,
@@ -21,6 +23,8 @@ from fishery.populations import (
 __all__ = [
     "AGGRESSIVE",
     "AGGRESSIVE_HEAVY",
+    "AGGRESSIVE_ONLY",
+    "MIXED_50",
     "ORDINARY",
     "TRAINING",
     "FisheryConfig",

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from fishery import ORDINARY, FisheryConfig, FisheryEnv, PopulationSpec, dynamics
-from fishery.controllers import ConstantCharge, FleetBlindEscapement, InformedEscapement
+from fishery.controllers import AdaptiveFeedback, ConstantCharge, FleetBlindEscapement, InformedEscapement, StockRule
 
 # tau_max is pinned so that the pilot runs changing the defaults can't silently move
 # these cases out of the regime they test.
@@ -291,3 +291,105 @@ def test_frozen_recaptures_at_a_new_episode_even_without_the_flag():
     for seed in (0, 1, 2):
         obs = obs_with_stock(env, seed, 0.7)  # a reset, so step 0 of a new fleet
         np.testing.assert_array_equal(frozen.predict(obs)[0], informed.predict(obs)[0], err_msg=f"seed {seed}")
+
+
+# --- The stock-rule and adaptive-feedback baselines (Claude, 2026-11-25) ---------------------
+
+
+def test_stock_rule_charges_tau_top_low_nothing_high_and_linear_between():
+    rule = StockRule(FisheryEnv(CFG), s_lo=0.2, s_hi=0.6, tau_top=1.5)
+    assert rule.charge(0.0) == rule.charge(0.2) == 1.5
+    assert rule.charge(0.6) == rule.charge(1.0) == 0.0
+    assert rule.charge(0.4) == pytest.approx(0.75)
+    assert rule.charge(0.3) == pytest.approx(1.125)
+
+
+def test_stock_rule_reads_only_the_stock():
+    env = FisheryEnv(CFG)
+    rule = StockRule(env, s_lo=0.2, s_hi=0.6, tau_top=1.5)
+    a = obs_with_stock(env, 0, 0.3)
+    b = a.copy()
+    b[1:] = 0.5  # the same stock with a different history
+    np.testing.assert_array_equal(rule.predict(a)[0], rule.predict(b)[0])
+    assert charge_of(rule.predict(a)[0]) == pytest.approx(1.125, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"s_lo": 0.6, "s_hi": 0.6, "tau_top": 1.0},
+        {"s_lo": -0.1, "s_hi": 0.5, "tau_top": 1.0},
+        {"s_lo": 0.1, "s_hi": 1.1, "tau_top": 1.0},
+        {"s_lo": 0.1, "s_hi": 0.5, "tau_top": 2.5},  # above CFG's tau_max = 2
+    ],
+)
+def test_stock_rule_rejects_bad_settings(kwargs):
+    with pytest.raises(ValueError):
+        StockRule(FisheryEnv(CFG), **kwargs)
+
+
+@pytest.mark.parametrize("history_len", [5, 1])
+def test_adaptive_feedback_follows_the_spec_formula_on_a_real_episode(history_len):
+    # Through Sean's harness. Step 0 charges tau_init. After that, each charge must be
+    #   clip(tau_{t-1} + k (X* - X_{t-1}) / K, 0, tau_max), with X_{t-1} = S_{t-1} - H_{t-1}
+    # computed from the logged stock and catch, for both observation layouts.
+    from evaluation import run_episode
+
+    env = FisheryEnv(CFG, history_len=history_len)
+    k, x_target, tau_init = 4.0, 0.5, 1.0
+    log = run_episode(env, AdaptiveFeedback(env, k=k, x_target=x_target, tau_init=tau_init), seed=3)
+    assert log.charges[0] == pytest.approx(tau_init, abs=1e-6)
+    clipped = 0
+    for t in range(1, log.length):
+        escapement = log.stocks[t - 1] - log.total_harvests[t - 1]
+        raw = log.charges[t - 1] + k * (x_target - escapement) / CFG.carrying_capacity
+        clipped += not 0.0 <= raw <= CFG.tau_max
+        assert log.charges[t] == pytest.approx(np.clip(raw, 0.0, CFG.tau_max), abs=1e-5), f"step {t}"
+    assert log.length == 200
+
+
+def test_adaptive_feedback_restarts_at_each_episode_start():
+    # One instance reused across episodes, as in the harness: every episode's first step
+    # charges tau_init, not a charge left over from the last episode.
+    from evaluation import evaluate
+
+    env = FisheryEnv(CFG)
+    for log in evaluate(env, AdaptiveFeedback(env, k=4.0, x_target=0.5, tau_init=0.5), seeds=[0, 1, 2]):
+        assert log.charges[0] == pytest.approx(0.5, abs=1e-6)
+
+
+def test_adaptive_feedback_restarts_on_a_zero_history_without_the_flag():
+    # A loop that never passes episode_start: the all-zero history right after a reset
+    # is enough to restart it.
+    env = FisheryEnv(CFG)
+    rule = AdaptiveFeedback(env, k=4.0, x_target=0.5, tau_init=0.5)
+    for seed in (0, 1):
+        obs, _ = env.reset(seed=seed)
+        assert charge_of(rule.predict(obs)[0]) == pytest.approx(0.5, abs=1e-6)
+        for _ in range(5):
+            obs = env.step(rule.predict(obs)[0])[0]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"k": -1.0, "x_target": 0.5, "tau_init": 0.0},
+        {"k": 1.0, "x_target": 1.2, "tau_init": 0.0},
+        {"k": 1.0, "x_target": 0.5, "tau_init": 2.5},  # above CFG's tau_max = 2
+    ],
+)
+def test_adaptive_feedback_rejects_bad_settings(kwargs):
+    with pytest.raises(ValueError):
+        AdaptiveFeedback(FisheryEnv(CFG), **kwargs)
+
+
+def test_make_baselines_builds_the_four_tuned_baselines():
+    from fishery.controllers import TUNED, make_baselines
+
+    env = FisheryEnv()  # the defaults, which the baselines were tuned on
+    b = make_baselines(env)
+    assert list(b) == ["no_charge", "constant", "stock_rule", "adaptive"]
+    assert b["no_charge"].tau == 0.0 and b["constant"].tau == TUNED["constant"]["tau"]
+    assert (b["stock_rule"].s_lo, b["stock_rule"].s_hi, b["stock_rule"].tau_top) == tuple(TUNED["stock_rule"].values())
+    assert (b["adaptive"].k, b["adaptive"].x_target, b["adaptive"].tau_init) == tuple(TUNED["adaptive"].values())
+    assert make_baselines(env)["adaptive"] is not b["adaptive"]  # a new instance every call

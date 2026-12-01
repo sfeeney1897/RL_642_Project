@@ -1,0 +1,336 @@
+{
+  "created": "2026-11-25T19:30:00",
+  "git": {
+    "commit": "c8b6f20bda821597b1d40d639d2466f4e9e43dd2",
+    "dirty": false
+  },
+  "command": "python -m pilots.scenario_check --episodes 200",
+  "seeds": "10300-10499",
+  "feasibility": "recovery_feasible means at least 80% of episodes recover from 0.2K at full charge",
+  "scenarios": {
+    "training": {
+      "description": "in-distribution: the training mix and starting stock",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.803542864057743,
+        "return_se": 0.0382513125674513,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 8.690092438960239,
+        "return_se": 0.03908575123862688,
+        "depletion": 0.0
+      },
+      "no_charge": {
+        "return_mean": -84.17899839188225,
+        "return_se": 0.12483781815506852,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -0.3928165244659476,
+        "return_se": 0.5909372019995437,
+        "depletion": 0.01
+      },
+      "stock_rule": {
+        "return_mean": 8.705911356522806,
+        "return_se": 0.03961604843215716,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 8.1810862450358,
+        "return_se": 0.05383501765771618,
+        "depletion": 0.0
+      }
+    },
+    "mixed_50": {
+      "description": "50% aggressive harvesters (training: 25%)",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.184470782141927,
+        "return_se": 0.03244908746569253,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 7.8822048809690095,
+        "return_se": 0.04506498206143571,
+        "depletion": 0.0
+      },
+      "no_charge": {
+        "return_mean": -84.80724317688983,
+        "return_se": 0.0918573383963893,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -7.31728186364999,
+        "return_se": 1.937621664935026,
+        "depletion": 0.12
+      },
+      "stock_rule": {
+        "return_mean": 7.873369811082096,
+        "return_se": 0.052533463013864266,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 7.17018325695812,
+        "return_se": 0.08255389608331067,
+        "depletion": 0.025
+      }
+    },
+    "aggressive_heavy": {
+      "description": "75% aggressive harvesters",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 7.8368036542688655,
+        "return_se": 0.030230013348511876,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 5.930347139794282,
+        "return_se": 0.7487181449653248,
+        "depletion": 0.015
+      },
+      "no_charge": {
+        "return_mean": -85.13541158311163,
+        "return_se": 0.0758805285779111,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -27.711706534349133,
+        "return_se": 2.8936265316286027,
+        "depletion": 0.4
+      },
+      "stock_rule": {
+        "return_mean": 7.056328619653563,
+        "return_se": 0.06035262066091714,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 4.260851924459406,
+        "return_se": 0.9718000108660333,
+        "depletion": 0.14
+      }
+    },
+    "aggressive_only": {
+      "description": "every harvester aggressive; some can't be stopped at tau_max, so recovery may be infeasible",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 7.642694226039437,
+        "return_se": 0.027161973393839044,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 1.1573015944502985,
+        "return_se": 1.5203479142579748,
+        "depletion": 0.065
+      },
+      "no_charge": {
+        "return_mean": -85.39050448298269,
+        "return_se": 0.06334873978042735,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -55.348848868180504,
+        "return_se": 2.719581596810908,
+        "depletion": 0.735
+      },
+      "stock_rule": {
+        "return_mean": 6.472205826278383,
+        "return_se": 0.05546961731935056,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 0.2061018605949654,
+        "return_se": 1.5633716162590783,
+        "depletion": 0.22
+      }
+    },
+    "healthy_start": {
+      "description": "S_0 ~ U[0.8K, K]",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 9.104273952786517,
+        "return_se": 0.03517201937006502,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 8.99318768595942,
+        "return_se": 0.036256717614847424,
+        "depletion": 0.0
+      },
+      "no_charge": {
+        "return_mean": -81.93799350352711,
+        "return_se": 0.0781741430266386,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": 0.4688575104666808,
+        "return_se": 0.13631119623574062,
+        "depletion": 0.0
+      },
+      "stock_rule": {
+        "return_mean": 9.003742328564762,
+        "return_se": 0.03705000246413131,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 8.44185189398282,
+        "return_se": 0.050007989126206395,
+        "depletion": 0.0
+      }
+    },
+    "depleted_start": {
+      "description": "S_0 ~ U[0.1K, 0.2K], below the training range",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.199429018648253,
+        "return_se": 0.036758014628267194,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 5.3006729724253345,
+        "return_se": 1.1223297468713977,
+        "depletion": 0.03
+      },
+      "no_charge": {
+        "return_mean": -86.4599045140471,
+        "return_se": 0.0018570545272200505,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -24.970346926096774,
+        "return_se": 2.754721936714998,
+        "depletion": 0.285
+      },
+      "stock_rule": {
+        "return_mean": 8.085160058661309,
+        "return_se": 0.036012984533436675,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 2.314048270633426,
+        "return_se": 1.2744205341249106,
+        "depletion": 0.515
+      }
+    },
+    "noise": {
+      "description": "demand noise sigma = 0.02",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.582900216644294,
+        "return_se": 0.03590138363936993,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 8.471108671603087,
+        "return_se": 0.03825521265580301,
+        "depletion": 0.0
+      },
+      "no_charge": {
+        "return_mean": -84.15737680466245,
+        "return_se": 0.12445510922044693,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -1.0600414656010644,
+        "return_se": 0.8064937799471293,
+        "depletion": 0.02
+      },
+      "stock_rule": {
+        "return_mean": 8.487435756583038,
+        "return_se": 0.03989353047180559,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 7.893454346957213,
+        "return_se": 0.04910242312973138,
+        "depletion": 0.005
+      }
+    },
+    "recruitment_shocks": {
+      "description": "each season's regrowth is multiplied by a random factor with mean 1 (log-sd 0.2), as in Reed's stochastic model",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.090039323341486,
+        "return_se": 0.07000308561795363,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 7.783171520890546,
+        "return_se": 0.24442236784620253,
+        "depletion": 0.01
+      },
+      "no_charge": {
+        "return_mean": -84.09545759640379,
+        "return_se": 0.1467739183865786,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -2.569662535779338,
+        "return_se": 0.9976153121289018,
+        "depletion": 0.05
+      },
+      "stock_rule": {
+        "return_mean": 8.059740683501595,
+        "return_se": 0.06483910343725913,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 5.929078203834377,
+        "return_se": 0.09344788438232866,
+        "depletion": 0.075
+      }
+    },
+    "aggressive_entry": {
+      "description": "at step 100, each harvester leaves with probability 0.5 and every newcomer is aggressive",
+      "depletion_no_charge": 1.0,
+      "recovery_full_charge": 1.0,
+      "recovery_feasible": true,
+      "informed": {
+        "return_mean": 8.58218626365993,
+        "return_se": 0.03320913039335969,
+        "depletion": 0.0
+      },
+      "fleet_blind": {
+        "return_mean": 8.043763560664411,
+        "return_se": 0.20584919875121957,
+        "depletion": 0.015
+      },
+      "no_charge": {
+        "return_mean": -84.17899839188225,
+        "return_se": 0.12483781815506852,
+        "depletion": 1.0
+      },
+      "constant": {
+        "return_mean": -1.6719052696934817,
+        "return_se": 0.6922247741556036,
+        "depletion": 0.175
+      },
+      "stock_rule": {
+        "return_mean": 8.367122542586689,
+        "return_se": 0.03922262451211562,
+        "depletion": 0.0
+      },
+      "adaptive": {
+        "return_mean": 7.894265423269854,
+        "return_se": 0.04740831252198355,
+        "depletion": 0.0
+      }
+    }
+  }
+}

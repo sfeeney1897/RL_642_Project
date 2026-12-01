@@ -72,6 +72,7 @@ The reward is `benefit - intervention_cost - depletion_penalty`, using the alrea
 | c | 0.05 | pilots: today's value passed |
 | λ | 1.0 | pilots: today's value passed |
 | σ | 0.0 in training; 0.02 in the noise scenario (`fishery.config.NOISE_SIGMA`) | Claude's call: criterion 7 found no qualifying σ |
+| `growth_noise_sigma` | 0.0 in training; 0.2 in the `recruitment_shocks` scenario (`RECRUITMENT_SIGMA`) | Claude's call (2026-11-25), as an evaluation scenario only; see `docs/design/baselines-and-scenarios.md` |
 | `fleet_change_prob` | **0.0** (training) | pilots: the rule kept 0.5, and Claude overrode it after the sweep, because random turnover had no measurable effect (`pilots/results/change_effect.json`; added 2026-11-22) |
 | `fleet_change_window` | [50, 150) | first try, kept by the pilots (added 2026-11-22) |
 | `fleet_turnover` | 0.5 | pilots: today's value passed (added 2026-11-22) |
