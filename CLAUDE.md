@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two-person RL course project (assignment spec: `course_context.txt`). Practice-type project: train a **governor** that sets a per-unit extraction charge on a simulated fishery shared by heterogeneous, self-interested harvesters, then test whether it generalizes zero-shot to harvester populations unseen in training.
 
-The simulator lives in `fishery/`, a Gymnasium env scaffolded on 2026-11-21 (design: `docs/design/fishery-env.md`), with its tests in `tests/`. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm**: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
+The simulator lives in `fishery/`, a Gymnasium env scaffolded on 2026-11-21 (design: `docs/design/fishery-env.md`), with its tests in `tests/`. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm** Central (12:59am Sat on an Eastern clock), with no late days: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
 
 - `report/lit_survey.tex` — **design source of truth** (proposal + literature survey, dated Nov 9). Its Problem Formulation, Baselines, and Experiments sections are the implementation spec. If code must deviate, flag it: the final report has to describe what was actually built.
 - `report/sample.bib` — shared BibTeX database for all report files.
@@ -120,6 +120,8 @@ All act only through the charge; every non-informed controller gets exactly the 
 ## Report (LaTeX)
 
 - Self-contained `article` files in `report/` using BibTeX with `\bibliographystyle{plain}` (not biblatex/biber). Build from `report/` with `tectonic --outdir <dir> lit_survey.tex` (runs BibTeX itself), or `latexmk -pdf lit_survey.tex` with a TeX Live/MiKTeX install.
+- The final report is `report/main.tex`, with one file per section in `report/sections/`. The top of each file says who owns it and which result files hold its numbers. Build it from `report/` with `mkdir -p build && tectonic --keep-logs --outdir build main.tex` (`build/` is git-ignored). Then `grep -n undefined build/main.log` must print nothing: tectonic succeeds even when a `\cite` key or a `\ref` label is wrong, and only the log says so. `\todo{...}` marks unfinished text, so `grep -n 'todo{' report/sections/*.tex report/main.tex` must print nothing before submitting. `\fitwidth{}` shrinks a table to the text width only when it's wider.
+- The video script is `video/script.md`. Ahad reads Part 1 and Sean reads Part 2, recorded separately, and Sean joins and uploads them.
 - Cite keys are `firstauthorYEARkeyword` (e.g. `schulman2017ppo`); web docs use descriptive keys (`gymnasium_docs`). `plain` prints only cited entries, so extra `.bib` entries are harmless.
 
 ## Repository quirks
