@@ -17,15 +17,20 @@
 %   - RecurrentPPO training is unstable (final policies 6.94 +- 1.18), and the
 %     checkpoint rule was chosen after the runs. Relate to Ni et al. (recurrent
 %     on-policy RL is fragile; they suggest off-policy TD3/SAC).
-%   - About 14x the training time of PPO (5.7 h vs 0.4 h per seed).
+%   - About 15x the training time of PPO (20,440 s vs 1,360 s per seed, with
+%     each algorithm's five seeds running in parallel on the same PC).
 %   - 5 seeds give wide seed intervals; RecurrentPPO's tuning was cut to 1 seed
 %     x 300k steps.
 %   - No significant win over the tuned rule under the shift, and the informed
 %     reference still leads by 0.83 at 100% aggressive.
 %   - Scripted harvesters (no strategic response), deterministic training
 %     dynamics, one fishery model.
-% The proposal's hypothesis, only partly supported: memory helped under the fleet
-%   shift, but not with demand noise or the mid-episode aggressive entry.
+% The proposal's hypothesis (memory helps with noisy responses or changing
+%   populations), partly supported. RecPPO - PPO is clearly positive at 100%
+%   aggressive (+5.75 [+0.97, +12.82]), with recruitment shocks (+0.27 [+0.14,
+%   +0.45]) and from depleted starts (+0.60 [+0.09, +1.42]), but memory gave
+%   no help with demand noise (+0.03 [-0.02, +0.07]) or aggressive entry
+%   (-0.03 [-0.09, +0.02]).
 % Future work: the DP reference, the sensitivity sweeps and linear benefit,
 %   off-policy recurrent agents, broader training mixes, learning harvesters.
 % ============================================================================

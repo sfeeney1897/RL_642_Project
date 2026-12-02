@@ -5,18 +5,20 @@
 % own text). To do:
 %   - Trim to about 1.5 pages: keep how each work differs from ours and how it
 %     works; cut the restated plans.
-%   - Change "we will" to what we did (e.g. the Melting Pot paragraph).
+%   - Done Dec 1: "we will" is now what we did.
 %   - Add the checked fleet-entry / effort-creep source where it motivates the
 %     aggressive-entry scenario.
 %   - The course asks us to relate the work to the course readings: POMDPs and
 %     policy gradients (Sutton & Barto), GAE (PPO's advantage estimator). Add
 %     their entries to sample.bib.
 %   - The Summary paragraph can close the section: it states the gap we fill.
+% Dec 1 (Claude Code): every sentence about our own project now matches what we
+% built; the summaries of other work are unchanged from the survey.
 % ============================================================================
 \section{Related Work}
 \label{sec:related}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+\todo{Claude, Wed: trim to about 1.5 pages and add the fleet-entry source. The sentences about our project are already up to date.}
 
 We group related work into five areas: renewable-resource economics,
 reinforcement learning for fisheries management, learned governance of
@@ -72,7 +74,7 @@ the argument of the growth function, so Reed's formulation applies directly to
 its deterministic dynamics. We use an informed escapement controller as a
 reference rather than as a feasible competitor. Like our governor, it acts only
 through the charge, but it knows each harvester's parameters $(a_i,b_i)$ and
-chooses the charge whose induced harvest is closest to $S_t-X^*$. Because our
+chooses the charge whose induced harvest is closest to $\max(0,S_t-X^*)$. Because our
 objective is concave, includes an intervention cost and a depletion penalty,
 and the charge is bounded, Reed's optimality conditions do not hold in general,
 so this controller is not an upper bound. In the special case of a linear
@@ -101,7 +103,7 @@ fish population dynamics. The learned policy achieves nearly optimal cumulative
 rewards when compared against an analytically derived constant-escapement
 strategy. That benchmark targets the biomass at maximum sustainable yield,
 adjusted for discounting; under logistic growth without discounting, this is
-$K/2$, the target our informed reference initially uses. They also examine ecological tipping points,
+$K/2$, the target our informed reference uses. They also examine ecological tipping points,
 demonstrating that deep RL can outperform a heuristic management policy under
 more complex environmental dynamics. These results highlight the potential of
 combining ecological simulations with reinforcement learning to evaluate
@@ -138,7 +140,8 @@ as recent extraction. Our project similarly examines the trade-off between
 economic benefits from harvesting and long-term resource sustainability.
 However, rather than using offline RL to estimate uncertain population
 dynamics, our governor uses online PPO within a simulation where current stock
-is directly observable and regeneration follows a deterministic model.
+is directly observable and regeneration follows a deterministic model during
+training.
 Additionally, rather than directly controlling fishing effort, our governor
 indirectly regulates extraction through charges imposed on heterogeneous
 harvesters whose individual response parameters are unknown. Thus, while Ju et
@@ -174,9 +177,10 @@ than training both the governor and harvesters, we simplify the problem by
 assigning harvesters fixed response parameters sampled from heterogeneous
 populations, allowing us to isolate the governor's learning problem. While this
 limits the emergence of strategic behavior, the resulting resource dynamics and
-aggregate population responses can still produce complex outcomes. The AI
-Economist's training strategies may inform our approach if learning
-instability arises. Its baselines also map onto ours: the Saez framework plays
+aggregate population responses can still produce complex outcomes. Learning
+instability did arise in our recurrent governor (Section~\ref{sec:results}),
+and the AI Economist's strategies for stabilizing training are one remedy we
+did not try. Its baselines also map onto ours: the Saez framework plays
 a role similar to our informed reference, a policy derived from economic theory
 rather than learned, while its conventional tax schedules motivate our fixed
 and adaptive extraction-charge controllers. Unlike the AI Economist's planner,
@@ -235,13 +239,13 @@ sometimes generalize less effectively to unfamiliar social situations than
 those trained to maximize individual rewards. Although our project differs in
 that only the governor learns while individual harvesters follow fixed response
 functions, the paper provides a useful framework for evaluating policy
-generalization. Specifically, we will train our PPO governor on heterogeneous
-harvester populations and evaluate its performance on previously unseen
-populations, including those with greater proportions of aggressive or less
-responsive harvesters. In Melting Pot's terms, our governor is the focal agent
+generalization. Specifically, we trained our governors on heterogeneous
+harvester populations and evaluated them zero-shot on unseen populations with
+greater proportions of aggressive harvesters, who demand more and respond less
+to the charge. In Melting Pot's terms, our governor is the focal agent
 and the harvesters form the background population, although ours are scripted
-rather than pretrained. Raising the share of aggressive or less responsive
-harvesters at evaluation is loosely analogous to moving from resident to
+rather than pretrained. Raising the share of aggressive harvesters at
+evaluation is loosely analogous to moving from resident to
 visitor mode, since the governor faces progressively fewer harvesters
 resembling those it trained with. This allows us to assess whether the
 governor learns a robust regulatory policy rather than one that performs well
@@ -304,12 +308,12 @@ TD3 or SAC, and tuning the RNN context length according to the task. Their
 experiments demonstrate that these design choices can substantially improve
 learning performance. Our project similarly addresses partial observability,
 as the governor observes the stock and aggregate harvesting behavior but cannot
-directly observe individual harvester parameters. We will compare feedforward
+directly observe individual harvester parameters. We compare feedforward
 PPO using a fixed five-step observation history against RecurrentPPO, which
 uses an LSTM to retain information across time steps. Drawing on Ni et al.'s
-findings, we will monitor recurrent training stability and tune RecurrentPPO's
-hyperparameters to determine whether learned memory improves governance
-performance under heterogeneous and noisy harvester responses. However, unlike
+findings, we tuned RecurrentPPO's hyperparameters separately
+(Section~\ref{sec:params-rl}) and monitored its training stability, which did
+prove fragile (Section~\ref{sec:results}). However, unlike
 the authors' primarily off-policy approach, our implementation retains
 on-policy PPO to maintain consistency between the two architectures and
 isolate the benefits of recurrent memory. Because Ni et al.\ find that
@@ -335,9 +339,10 @@ from the value of the next state after a truncation but not after a true
 termination. The library also provides wrappers for modifying observations,
 actions, and rewards, vectorized environments for parallel data collection,
 and an environment checker that verifies compliance with the API. Our project
-implements the fishery as a custom Gymnasium environment. The observation
-contains the normalized stock and the previous five steps of aggregate
-extraction and charges; the action is a normalized charge $u_t\in[-1,1]$; and
+implements the fishery as a custom Gymnasium environment. The feedforward
+governor's observation contains the normalized stock and the previous five
+steps of aggregate extraction and charges (the recurrent governor's, only the
+latest step); the action is a normalized charge $u_t\in[-1,1]$; and
 the reward combines a concave harvest benefit, an intervention cost, and a
 depletion penalty. Because our 200-step limit is a training cutoff rather than
 a terminal state, the environment reports it through the \emph{truncated}
