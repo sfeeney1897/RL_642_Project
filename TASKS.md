@@ -38,7 +38,7 @@ This track is the critical path: the real experiments can't start until the simu
 
 - [ ] Introduction and motivation (`intro.tex`)
 - [ ] Related work, trimmed from the literature survey (`related_work.tex`)
-- [ ] Problem formulation, updated with the final parameter values (`formulation.tex`)
+- [x] Problem formulation, updated with the final parameter values (`formulation.tex`). Claude Code drafted it on Dec 1 at Ahad's request, and Ahad reviews it.
 - [ ] Baselines and the informed reference (`baselines.tex`)
 - [ ] How the environment and baseline parameters were chosen (`params_env.tex`)
 
