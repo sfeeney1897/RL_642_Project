@@ -7,8 +7,10 @@
 %   - PPO: 2 seeds x 1M steps each; the defaults won (8.70).
 %   - RecurrentPPO: cut to 1 seed x 300k steps to fit the compute (Sean's call);
 %     learning rate 1e-4 won (8.59, against 6.12 for the default). The main
-%     runs then went to 1M steps, and the instability shows after about 400k
-%     (Figure~\ref{fig:learning-curves}).
+%     runs then went to 1M steps. Every RecurrentPPO seed peaked between 400k
+%     and 600k steps and swung afterwards; seed 2's final policy scores 2.05 on
+%     validation (Figure~\ref{fig:learning-curves}, checkpoints_recurrent_ppo.csv).
+%   - The facts above were checked against the code and results (Claude, Dec 1).
 % ============================================================================
 \subsection{RL Hyperparameters}
 \label{sec:params-rl}

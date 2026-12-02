@@ -14,7 +14,12 @@
 %     100,000-100,499), deterministic actions, 200 steps. A 400-step pass checks
 %     for delayed depletion (Appendix~\ref{app:h400}).
 %   - Metrics as in the survey text below. The Gini is per harvester slot (say
-%     so); non-recoveries are counted, not dropped.
+%     so); non-recoveries are counted, not dropped. Recovery is computed for
+%     every episode, not only depleted starts. Zero-catch episodes happen only
+%     under the constant charge (81 of 500 on the training mix, since
+%     tau = 1.45 is above every ordinary harvester's shut-off charge); the
+%     survey promised to report them separately.
+%   - The facts above were checked against the code and results (Claude, Dec 1).
 %   - Statistics: crossed design (training seeds x episodes): seed SE, paired
 %     episode SE, 95% two-way bootstrap CI (10,000 replicates). With 5 seeds the
 %     seed part is rough; say so.

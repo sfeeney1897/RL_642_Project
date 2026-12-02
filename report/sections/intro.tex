@@ -1,66 +1,78 @@
 % ============================================================================
-% Introduction and motivation               Owner: Ahad   Draft due: Wed Dec 2
+% Introduction and motivation               Owner: Ahad   Status: drafted Dec 1
 % --------------------------------------------------------------------------
-% Starts from the survey's "Proposed Starting Point" and "What We Plan to Do"
-% (lit_survey.tex, Nov 9; our own text). To do:
-%   - Rewrite the plan as what we did.
-%   - Motivation: a shared resource, self-interested users, and a regulator who
-%     can't see each user's demand; fleets change in real fisheries (cite a
-%     checked source on fleet entry or "effort creep"; Claude finds one Wed).
-%   - Keep the research question (it is still ours) and answer it in one
-%     paragraph with the main claim (see the top of sections/results.tex).
-%   - Contributions: the simulator, the tuned baselines and the informed
-%     reference, the controlled zero-shot evaluation, and the finding.
-%   - End with a one-line roadmap of the sections.
+% Drafted by Claude Code on 2026-12-01 at Ahad's request, from the survey's
+% "Proposed Starting Point" and "What We Plan to Do" (Nov 9), rewritten as what
+% we did. Numbers: report/tables/results_main.tex and results_depletion.tex,
+% and PR #4 for PPO's seed 1. Still to do (Claude, Wed): cite a checked source
+% on fleet entry or "effort creep" where the todo marks it.
 % ============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+Shared renewable resources invite overuse. Each user gains from taking more
+today, while the cost of a depleted stock falls on everyone, and fisheries are
+the classic case~\cite{clark2010bioeconomics}. A regulator can correct the
+incentive with a charge on each unit caught, but choosing the charge requires
+knowing how strongly the users respond to it. In practice those responses
+differ between users, are hidden from the regulator, and change as fleets
+change\todo{cite a checked source on fleet entry or effort creep}.
 
-We propose a practice-based project applying reinforcement
-learning to governance of a shared renewable resource. We will
-implement a custom fisheries simulation in Python using Gymnasium
-and train a governor with the Stable-Baselines3 implementation
-of Proximal Policy Optimization
-(PPO)~\cite{gymnasium_docs,raffin2021sb3,schulman2017ppo}. We will compare a feedforward
-PPO policy using a fixed observation history with RecurrentPPO
-from SB3-Contrib~\cite{sb3contrib_recurrentppo}.
-
-Our implementation will include resource dynamics, harvester
-response functions, population sampling, governance rewards,
-baseline controllers, and evaluation experiments. We will
-attribute reused code and clearly distinguish our contributions.
-
-No external dataset is required. Access to shared computing
-resources would help with repeated training runs, although
-we will first benchmark a small configuration locally.
-
-Our central research question is:
+This project asks whether reinforcement learning can do that job. Our research
+question, unchanged from our proposal, is:
 \begin{quote}
-\textbf{Can a learned governor sustain collective welfare across
-heterogeneous populations of self-interested agents, including
-populations different from those encountered during training?}
+\textbf{Can a learned governor sustain collective welfare across heterogeneous
+populations of self-interested agents, including populations different from
+those encountered during training?}
 \end{quote}
 
-We will study this question in a simulated fishery. Harvesters
-extract from a shared renewable resource, while a governor sets
-a per-unit extraction charge. The harvesters have different
-extraction demands and responsiveness to charges. The governor
-seeks sustained collective benefit while avoiding dangerous
-resource depletion.
+We study it in a simulated fishery that we built as a Gymnasium
+environment~\cite{towers2024gymnasium}. Eight harvesters fish a logistically
+regrowing stock. Each requests a catch that falls linearly as the charge
+rises, with a demand and a responsiveness drawn at random for each episode
+from a mixture of ordinary and aggressive types. A governor sets the charge at
+every step. It sees the stock and the recent catches and charges, but never
+the harvesters' parameters, so it must infer the fleet from how the catch
+responds. Only the governor learns; the harvesters follow fixed rules. We
+trained two governors with the same algorithm, Proximal Policy Optimization
+(PPO)~\cite{schulman2017ppo,raffin2021sb3}: a feedforward one that sees a
+five-step history, and a recurrent one, RecurrentPPO with an
+LSTM~\cite{sb3contrib_recurrentppo}, that sees one step and must learn what to
+remember. We trained both on fleets that are 25\% aggressive on average, then
+tested the frozen policies zero-shot on fleets up to 100\% aggressive and in
+five other conditions, against tuned baselines and a reference that knows
+every harvester.
 
-The governor observes resource availability and recent aggregate
-extraction, but not individual harvester parameters. It must
-therefore learn to intervene using observed population responses.
+Our answer is a qualified yes. Both learned governors matched a carefully
+tuned stock-dependent rule on the training mix, with returns of 8.76 and 8.74
+against the rule's 8.70. Under the shift to more aggressive fleets, memory is
+what made learning generalize. With an all-aggressive fleet, the recurrent
+governor's return was 6.81, against 6.41 for the tuned rule and 1.06 for the
+feedforward governor, whose results depended on its training seed. In every
+scenario, the recurrent governor depleted the stock in at most 0.6\% of
+episodes. With five training seeds, however, neither governor clearly beat the
+tuned rule under the shift.
 
-This provides a controlled setting for studying governance of
-autonomous agents competing for shared resources. Our conclusions
-will concern the simulated populations rather than establish
-real-world deployment guarantees.
+Our contributions are:
+\begin{itemize}
+  \item a fishery simulator in which a regulator acts on hidden,
+    heterogeneous harvesters only through a charge, validated by automated
+    tests;
+  \item four tuned baselines and an informed reference that knows the fleet,
+    all acting through the same charge;
+  \item a controlled zero-shot evaluation: nine scenarios that each change one
+    factor from training, the same 500 held-out episodes for every
+    controller, and uncertainty estimates that separate training-seed from
+    episode variation;
+  \item evidence that memory, not learning alone, is what lets a learned
+    governor generalize to more aggressive fleets, and an explanation of why a
+    stock-only rule is hard to beat here: the stock carries most of the
+    information a controller needs until the fleet shifts.
+\end{itemize}
 
-We will fix the intervention mechanism and learn how to use it.
-Initially, only the governor learns; harvester response policies
-remain fixed during governor training. This isolates one core
-learning problem while retaining a population of heterogeneous
-resource users.
+Section~\ref{sec:related} reviews related work, and
+Section~\ref{sec:formulation} defines the problem.
+Sections~\ref{sec:methods}--\ref{sec:setup} describe the governors, the
+baselines and the experiments, and Section~\ref{sec:params} explains how every
+parameter was chosen. Section~\ref{sec:results} presents the results, and
+Sections~\ref{sec:discussion} and~\ref{sec:conclusion} discuss them.
