@@ -1,83 +1,93 @@
 % ============================================================================
-% Baselines and the informed reference      Owner: Ahad   Draft due: Wed Dec 2
+% Baselines and the informed reference      Owner: Ahad   Status: drafted Dec 1
 % --------------------------------------------------------------------------
-% Starts from the survey's "Baseline Controllers" (Nov 9). Sources:
-% docs/design/baselines-and-scenarios.md, fishery/controllers.py,
-% pilots/results/baselines.json. To update:
-%   - Stock rule, a "hockey stick": tau_top when S <= S_lo, 0 when S >= S_hi,
-%     linear in between. Tuned: S_lo = 0.2K, S_hi = 0.7K, tau_top = 3.
-%   - Constant charge tuned to tau = 1.45. No charge has nothing to tune.
-%   - Adaptive feedback as in the survey, plus a tuned first charge tau_init:
-%     the survey doesn't say what it is, and at tau = 0 one unregulated step
-%     nearly empties a low stock. Tuned: k = 8, X* = 0.5K, tau_init = 0.75. It
-%     reads X_t as the previous observation's stock minus the latest catch.
-%   - Tuning: exhaustive grid search, 496 trials, on 200 validation episodes of
-%     the training mix (seeds 10,100-10,299); the best mean discounted return
-%     wins. In-distribution only, like the governors, so every shift is
-%     zero-shot for every controller.
-%   - Informed reference: X* = K/2, untuned. Frozen variant: keeps the fleet it
-%     saw at the start of the episode, so it shows what ignoring a change costs.
-%   - Fleet-blind rule: the same escapement rule assuming the training mix's
-%     average fleet; reads only the stock. The pilots use it (Sec. params).
-%   - The DP reference wasn't built: cut it or move it to future work.
+% Drafted by Claude Code on 2026-12-01 at Ahad's request, from the survey's
+% "Baselines" text (Nov 9), updated to what we built. Checked against
+% fishery/controllers.py (the rules and TUNED), pilots/results/baselines.json
+% (grids, 496 trials, winners, runner-ups, 345 s runtime),
+% docs/design/baselines-and-scenarios.md, and experiments/evaluate.py (every
+% baseline and reference was evaluated). The survey's optional DP reference was
+% never built; the discussion lists it as future work.
 % ============================================================================
 \section{Baselines and the Informed Reference}
 \label{sec:baselines}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+We compare the learned governors with four baselines and an informed
+reference. Every baseline acts only through the charge, receives exactly the
+governor's observations, and obeys the same bounds
+$0 \le \tau_t \le \tau_{\max}$. Each answers the same call as a trained
+Stable-Baselines3 policy, so a single evaluation loop runs every controller on
+the same episodes (Section~\ref{sec:setup}).
 
-We will use the following baselines:
+\subsection{Four Baselines}
+
 \begin{enumerate}
-    \item \textbf{No intervention:} $\tau_t=0$.
-    \item \textbf{Constant charge:} a charge selected on
-    validation episodes.
-    \item \textbf{Stock-dependent rule:} a tuned controller
-    that increases charges as stock declines.
-    \item \textbf{Adaptive feedback rule:} a controller that
-    adjusts its previous charge using observed escapement:
+  \item \textbf{No intervention:} $\tau_t = 0$. It shows what unregulated
+    fishing does, and has nothing to tune.
+  \item \textbf{Constant charge:} the same tuned charge $\tau$ at every step,
+    whatever the state.
+  \item \textbf{Stock rule:} a charge that rises as the stock falls, in a
+    piecewise-linear ``hockey-stick'' shape:
     \[
-        \tau_{t+1}
-        =\operatorname{clip}\left(
-        \tau_t+k\frac{X^*-X_t}{K},
-        0,\tau_{\max}\right).
+      \tau_t =
+      \begin{cases}
+        \tau_{\mathrm{top}}, & S_t \le S_{\mathrm{lo}},\\[2pt]
+        \tau_{\mathrm{top}}\,\dfrac{S_{\mathrm{hi}} - S_t}{S_{\mathrm{hi}} - S_{\mathrm{lo}}},
+          & S_{\mathrm{lo}} < S_t < S_{\mathrm{hi}},\\[8pt]
+        0, & S_t \ge S_{\mathrm{hi}}.
+      \end{cases}
     \]
-    The gain $k$ and target $X^*$ will be tuned on validation
-    episodes. The controller will infer $X_t$ from stock
-    history and observed aggregate harvest.
+    It reads only the current stock.
+  \item \textbf{Adaptive feedback:} the rule from our proposal, which adjusts
+    the previous charge toward a target escapement $X^*$:
+    \[
+      \tau_{t+1} = \operatorname{clip}\!\left(\tau_t + k\,\frac{X^* - X_t}{K},\;
+      0,\; \tau_{\max}\right), \qquad X_t = S_t - H_t.
+    \]
+    It takes $\tau_t$ and $H_t$ from the current observation and $S_t$ from the
+    previous one, which it remembers: the current observation holds only
+    $S_{t+1}$, and recovering $S_t$ from it would require the growth rate,
+    which the controller does not know. On an episode's first step there is no
+    escapement yet, so it charges $\tau_{\mathrm{init}}$. Our proposal did not
+    specify this first charge, so we tune it too: starting at $\tau = 0$ lets
+    one unregulated step nearly empty a low starting stock, which would
+    handicap this baseline unfairly.
 \end{enumerate}
 
-These controllers receive the same permitted information
-and face the same charge limits as the learned governor.
-The adaptive rule tests whether RL adds value beyond a
-simple controller that already responds to population behavior.
+The baselines differ in what they respond to. The constant charge ignores the
+state, and the stock rule sees only the stock. Adaptive feedback is the only
+baseline that responds to how the fleet reacts, through the catch, so it tests
+whether reinforcement learning adds anything beyond a simple controller that
+already responds to the population's behavior.
 
-We will additionally include an \textbf{informed escapement
-reference} that knows the population parameters. For a target
-$X^*$, it chooses the feasible charge that brings actual
-harvest closest to
-\[
-    H_t^{\mathrm{target}}=\max(0,S_t-X^*).
-\]
-We will initially use $X^*=K/2$ and also consider tuning
-the target for our welfare objective.
+\subsection{Tuning}
 
-Constant-escapement policies have classical optimality
-results under specific harvesting assumptions~\cite{reed1979escapement}.
-Our concave welfare, intervention cost, penalties, and
-bounded price control differ from those assumptions.
-Therefore, this informed controller is a reference,
-not a guaranteed optimum or upper bound.
-
-If computationally feasible, we will obtain a stronger
-population-informed reference through dynamic programming
-on discretized stock and charge spaces using the same reward.
-Its accuracy will depend on discretization.
-
-We will report return differences against these references
-rather than percentages when reference returns are near
-zero or negative. Population settings where recovery is
-infeasible under the allowed controls will be flagged and
-reported separately, rather than silently discarded.
+We tuned the three baselines that have parameters by exhaustive grid search on
+200 validation episodes of the training mix (seeds 10{,}100--10{,}299, disjoint
+from the pilot and evaluation seeds), maximizing the mean discounted return
+with $\gamma_G = 0.99$. The grids were:
+\begin{itemize}
+  \item constant charge: 61 values of $\tau$, from 0 to 3 in steps of 0.05;
+  \item stock rule: $S_{\mathrm{lo}} \in \{0, 0.1, \dots, 0.7\}K$,
+    $S_{\mathrm{hi}} \in \{S_{\mathrm{lo}} + 0.1K, \dots, K\}$ and
+    $\tau_{\mathrm{top}} \in \{1, 1.5, \dots, 3\}$, 260 combinations;
+  \item adaptive feedback: 175 combinations of seven gains $k$, from 0.5 to 32
+    and each double the last; five targets $X^*$, from $0.3K$ to $0.7K$ in
+    steps of $0.1K$; and five first charges $\tau_{\mathrm{init}}$, from 0 to
+    $\tau_{\max}$ in steps of $\tau_{\max}/4$.
+\end{itemize}
+That is 496 trials in all. The grid resolutions were first tries, chosen so the
+whole search would take minutes rather than hours; it took about six.
+Table~\ref{tab:baselines} lists the winners. They are not fragile: the
+runner-up stock rule ($S_{\mathrm{lo}} = 0.3K$, $S_{\mathrm{hi}} = 0.7K$,
+$\tau_{\mathrm{top}} = 2.5$) scored only 0.013 less, and the runner-up adaptive
+rule, which starts at $\tau_{\mathrm{init}} = 1.5$, only 0.038 less. The stock
+rule's $\tau_{\mathrm{top}} = 3$ sits at the edge of its grid, but that edge is
+$\tau_{\max}$, the largest charge the environment allows. On the validation
+episodes, the tuned stock rule came within 0.11 of the informed reference
+(Section~\ref{sec:informed}): on the training mix, the stock alone tells a controller most of what it
+needs. Like the governors, the baselines were tuned only on the training mix,
+so every evaluation shift is zero-shot for every controller.
 
 \begin{table}[htbp]
   \centering
@@ -89,3 +99,50 @@ reported separately, rather than silently discarded.
   \label{tab:baselines}
   \fitwidth{\input{tables/baselines}}
 \end{table}
+
+\subsection{The Informed Reference}
+\label{sec:informed}
+
+The informed escapement reference is the only controller that knows every
+harvester's $(a_i, b_i)$, including the fleet that fishes next after a
+mid-episode change. At each step it reads $S_t$ and chooses the charge whose
+induced catch comes closest to
+\[
+  H_t^{\mathrm{target}} = \max(0,\; S_t - X^*), \qquad X^* = K/2,
+\]
+the escapement at which the stock regrows fastest
+(Section~\ref{sec:formulation}). It searches 201 evenly spaced charges from 0
+to $\tau_{\max}$ and takes the cheapest of any equally close ones. We kept
+$X^* = K/2$ rather than tuning it, and the reference ignores demand noise,
+which it cannot know.
+
+Constant-escapement policies have classical optimality results under specific
+harvesting assumptions~\cite{reed1979escapement}. Our concave welfare,
+intervention cost, depletion penalty and bounded charge differ from those
+assumptions, so this controller is a reference, not a guaranteed optimum or an
+upper bound: a learned governor can beat it. Its gap to a learned governor
+measures, roughly, what not knowing the fleet costs. Two variants isolate
+parts of that gap:
+\begin{itemize}
+  \item The \textbf{frozen} reference captures the fleet at the start of each
+    episode and never updates it. It differs from the informed reference only
+    when the fleet changes mid-episode, so in the aggressive-entry scenario
+    the gap between the two is what ignoring the change costs.
+  \item The \textbf{fleet-blind} rule applies the same escapement rule to the
+    training mix's average fleet: each type at the midpoint of its parameter
+    ranges, weighted by its expected count of six ordinary and two aggressive
+    harvesters. It reads only the stock and has nothing to tune, so its gap to
+    the informed reference is what knowing the hidden fleet is worth. Our
+    pilots used it to check that the problem leaves room to infer the fleet
+    (Section~\ref{sec:params-env}).
+\end{itemize}
+
+Our proposal also mentioned a stronger informed reference, computed by dynamic
+programming on a discretized stock and charge, if time allowed. We did not
+build it, and list it as future work (Section~\ref{sec:discussion}).
+
+We compare controllers by return differences rather than percentages, because
+returns can be near zero or negative: with no charge, the return is about
+$-84$. Our proposal also planned to flag fleets for which recovery is
+infeasible. Every evaluation scenario turned out to be feasible
+(Section~\ref{sec:validation}), so none needed flagging.

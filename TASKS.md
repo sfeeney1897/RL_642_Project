@@ -15,6 +15,8 @@ Mark a task done by changing `[ ]` to `[x]` and pushing. If you swap tasks or tr
 | Also owns | README, final report PDF (from Dec 1) | Main training runs, video editing and unlisted upload (from Dec 1) |
 | Video | Part 1 of `video/script.md`: the question, the problem, the simulator, the baselines (about 2:20) | Part 2: the governors, the evaluation, the results, the takeaways (about 2:20) |
 
+**From Tue Dec 1 (Ahad's call):** Claude Code drafts all of Ahad's remaining writing: his report sections, first drafts of the shared sections (abstract, discussion, conclusion), the README and the video slides. It also builds and checks the final PDF. Ahad reads the drafts so he can explain them, records Part 1 of the video, and submits. Sean's sections and the video editing stay with Sean.
+
 ## Ahad: simulator and controllers
 
 This track is the critical path: the real experiments can't start until the simulator works.
@@ -26,7 +28,7 @@ This track is the critical path: the real experiments can't start until the simu
 - [x] **Sat Nov 21** · **Validation tests.** Gymnasium and SB3 env checkers, stock bounds, catch bookkeeping, depletion with no charge, recovery under a feasible charge, peak growth of rK/4 at K/2. They live in `tests/` and run with `.venv/bin/python -m pytest`. Depletion and recovery are checked on a fixed stand-in population, so the pilot runs check the random training mix.
 - [x] **Sun Nov 22** · **Fleet change.** At most one unannounced fleet change per episode: some harvesters leave mid-episode and newcomers replace them. Training used it from Nov 22. The pilots (Nov 25) then showed that random turnover had no effect on controllers that read the stock, so training uses a fixed fleet again. The change now drives the aggressive-entry evaluation scenario. Design: `docs/design/fleet-changes-and-pilots.md`.
 - [x] **Sun Nov 22** · **Pilot runs.** Pick τ_max, K, r, c, λ, σ and the harvester (a, b) ranges, logging how each value was chosen. Check that the training mix depletes with no charge and recovers under a feasible charge across many episodes, and rerun `tests/test_scenarios.py` after each change. Done Wed Nov 25:
-  - `python -m pilots.run_pilots` ran 16 configurations at 200 episodes each and chose τ_max = 3. The other values stayed; σ = 0.02 is for the noise scenario only. Fleet changes are off in training: Claude's call, recorded as an override, with evidence in `pilots/results/change_effect.json`.
+  - `python -m pilots.run_pilots` ran 17 configurations (16 distinct) at 200 episodes each and chose τ_max = 3. The other values stayed; σ = 0.02 is for the noise scenario only. Fleet changes are off in training: Claude's call, recorded as an override, with evidence in `pilots/results/change_effect.json`.
   - `pilots/results/chosen.json` has the search space, the trial count and the reason for each value, and the `FisheryConfig` defaults are now those values.
   - `pilots/results/ppo_check.json` is the PPO learnability check. PPO with default settings, trained on the fixed fleet, scores 8.74 and 8.81 on held-out seeds at 300,000 steps, against 8.89 for the informed reference and −1.55 for the best constant.
 - [x] **Mon Nov 30** (moved from Tue Nov 24; Ahad is away Nov 27–29) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. Built and tuned on Nov 25 on the branch `ahad-baselines`: `make_baselines(env)` in `fishery/controllers.py`, tuned by `pilots/tune_baselines.py`, with results in `pilots/results/baselines.json`. The stock rule scores 8.65 against the informed reference's 8.76 on validation seeds. It reached `main` through Sean's PR #4 on Mon Nov 30.
@@ -36,15 +38,15 @@ This track is the critical path: the real experiments can't start until the simu
 
 **Report sections** (draft by Wed Dec 2). The report is `report/main.tex`, with one file per section in `report/sections/` (set up Tue Dec 1). The top of each file says what goes in it, and the survey's text is already in the sections it covered.
 
-- [ ] Introduction and motivation (`intro.tex`)
-- [ ] Related work, trimmed from the literature survey (`related_work.tex`)
+- [x] Introduction and motivation (`intro.tex`). Claude Code drafted it on Dec 1; the fleet-entry citation comes Wed.
+- [ ] Related work, trimmed from the literature survey (`related_work.tex`). Dec 1: the sentences about our project are up to date; Claude trims it Wed.
 - [x] Problem formulation, updated with the final parameter values (`formulation.tex`). Claude Code drafted it on Dec 1 at Ahad's request, and Ahad reviews it.
-- [ ] Baselines and the informed reference (`baselines.tex`)
-- [ ] How the environment and baseline parameters were chosen (`params_env.tex`)
+- [x] Baselines and the informed reference (`baselines.tex`). Claude Code drafted it on Dec 1.
+- [x] How the environment and baseline parameters were chosen (`params_env.tex`). Claude Code drafted it on Dec 1.
 
 **Deliverables**
 
-- [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result.
+- [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result. Claude Code drafts it.
 - [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
 - [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1, since Sean now edits the video). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it's private).
 
