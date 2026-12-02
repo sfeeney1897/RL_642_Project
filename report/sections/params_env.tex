@@ -1,0 +1,48 @@
+% ============================================================================
+% How parameters were chosen: environment   Owner: Ahad   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Course rule: say how every value was chosen (first try, trial and error,
+% roughly how many trials). Sources: pilots/results/chosen.json (search space,
+% trials, reasons), docs/design/fleet-changes-and-pilots.md ("Results
+% (2026-11-25)"), pilots/results/change_effect.json and gap_tails.json.
+%   - The pilot sweep: 16 configurations x 200 episodes (seeds 0-10,099), with
+%     tau_max searched first. tau_max = 3: the first try (2) failed criterion 5,
+%     since only 77.5% of AGGRESSIVE_HEAVY episodes recovered at full charge.
+%     c, lambda, r and the turnover kept their first tries: they passed every
+%     criterion.
+%   - Kept as first tries, not searched: K = 1, the (a_i, b_i) ranges, the
+%     75/25 mixture, the change window [50, 150).
+%   - sigma = 0.02 (noise scenario only): a fallback, since criterion 7 found
+%     no value.
+%   - Fleet changes were in training Nov 22-25, then switched off by an override
+%     after the sweep: random turnover changed nothing for controllers that read
+%     the stock (Table~\ref{tab:change-effect}). Training uses a fixed fleet.
+%   - The pilot criteria were revised after a pre-check and before the sweep
+%     (criterion 4 became report-only, 2b was added). The course wants this said.
+%   - r = 0.3 had a bigger mean fleet gap, but only through a 1.8% tail of
+%     collapses (pilots/gap_tails.py), so r stays 0.5.
+%   - Baselines: Table~\ref{tab:baselines} in Section~\ref{sec:baselines}.
+% ============================================================================
+\subsection{Environment Parameters}
+\label{sec:params-env}
+
+\todo{Write from the list at the top of this file.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Environment parameters set by the pilot sweep (16 configurations,
+    200 episodes each; \texttt{pilots/results/chosen.json}). $K$, the harvester
+    parameter ranges and the 75/25 training mixture were kept as first tries.}
+  \label{tab:parameters}
+  \fitwidth{\input{tables/parameters}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Random fleet turnover in training made no difference to controllers
+    that read the stock. Returns on the training mix, on the same seeds; the
+    last row is the frozen informed reference's loss against the informed
+    reference (\texttt{pilots/results/change\_effect.json}).}
+  \label{tab:change-effect}
+  \fitwidth{\input{tables/change_effect}}
+\end{table}

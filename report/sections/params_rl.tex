@@ -1,0 +1,26 @@
+% ============================================================================
+% How parameters were chosen: RL            Owner: Sean   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Sources: tuning/tune.py, tuning/results/, report/tables/rl_tuning.tex.
+%   - 8 trials per algorithm, one change at a time from SB3's defaults, scored
+%     on validation seeds 10,100-10,299.
+%   - PPO: 2 seeds x 1M steps each; the defaults won (8.70).
+%   - RecurrentPPO: cut to 1 seed x 300k steps to fit the compute (Sean's call);
+%     learning rate 1e-4 won (8.59, against 6.12 for the default). The main
+%     runs then went to 1M steps, and the instability shows after about 400k
+%     (Figure~\ref{fig:learning-curves}).
+% ============================================================================
+\subsection{RL Hyperparameters}
+\label{sec:params-rl}
+
+\todo{Write from the list at the top of this file.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{RL hyperparameter trials, one change at a time from SB3's defaults,
+    scored on validation seeds 10{,}100--10{,}299. $\pm$ is the standard error
+    of the paired per-episode difference from the default; $\star$ marks the
+    chosen trial.}
+  \label{tab:rl-tuning}
+  \fitwidth{\input{tables/rl_tuning}}
+\end{table}

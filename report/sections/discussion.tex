@@ -1,0 +1,35 @@
+% ============================================================================
+% Discussion: strengths and weaknesses      Owner: both   Draft: Wed Dec 2 evening
+% --------------------------------------------------------------------------
+% The course asks for the good and the bad points, related to the course readings.
+% Strengths:
+%   - Learned from scratch, with no model of the fishery and no knowledge of the
+%     fleet, to match a carefully tuned rule.
+%   - With memory, robust zero-shot: <= 0.6% of episodes depleted in every scenario.
+%   - A controlled design: every controller plays the same episodes, everything
+%     is tuned on the same validation seeds, every shift is zero-shot for all,
+%     and the error bars separate seed from episode variation.
+% Why a stock rule is hard to beat here: the stock carries most of the
+%   information. The pilots' fleet-blind rule came within 0.11 of the informed
+%   reference in-distribution; knowing the fleet pays mainly under the shift
+%   (informed minus stock rule: 0.12 on the training mix, 1.23 at 100% aggressive).
+% Weaknesses:
+%   - RecurrentPPO training is unstable (final policies 6.94 +- 1.18), and the
+%     checkpoint rule was chosen after the runs. Relate to Ni et al. (recurrent
+%     on-policy RL is fragile; they suggest off-policy TD3/SAC).
+%   - About 14x the training time of PPO (5.7 h vs 0.4 h per seed).
+%   - 5 seeds give wide seed intervals; RecurrentPPO's tuning was cut to 1 seed
+%     x 300k steps.
+%   - No significant win over the tuned rule under the shift, and the informed
+%     reference still leads by 0.83 at 100% aggressive.
+%   - Scripted harvesters (no strategic response), deterministic training
+%     dynamics, one fishery model.
+% The proposal's hypothesis, only partly supported: memory helped under the fleet
+%   shift, but not with demand noise or the mid-episode aggressive entry.
+% Future work: the DP reference, the sensitivity sweeps and linear benefit,
+%   off-policy recurrent agents, broader training mixes, learning harvesters.
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\todo{Write together from the list at the top of this file.}

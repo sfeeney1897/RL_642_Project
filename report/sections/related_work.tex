@@ -1,0 +1,438 @@
+% ============================================================================
+% Related work                              Owner: Ahad   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Starts from the survey's literature review (lit_survey.tex Sec. 4, Nov 9; our
+% own text). To do:
+%   - Trim to about 1.5 pages: keep how each work differs from ours and how it
+%     works; cut the restated plans.
+%   - Change "we will" to what we did (e.g. the Melting Pot paragraph).
+%   - Add the checked fleet-entry / effort-creep source where it motivates the
+%     aggressive-entry scenario.
+%   - The course asks us to relate the work to the course readings: POMDPs and
+%     policy gradients (Sutton & Barto), GAE (PPO's advantage estimator). Add
+%     their entries to sample.bib.
+%   - The Summary paragraph can close the section: it states the gap we fill.
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+
+We group related work into five areas: renewable-resource economics,
+reinforcement learning for fisheries management, learned governance of
+self-interested agents, policy optimization under partial observability, and
+the software on which our environment and governors are built. For each work,
+we describe its approach and how it relates to our project.
+
+\subsection{Renewable-Resource Economics}
+
+Clark \cite{clark2010bioeconomics} provides a comprehensive mathematical
+treatment of renewable resource management, combining population dynamics with
+economic analysis to determine how biological resources should be harvested
+over time. Using surplus-production models such as the Gordon--Schaefer model,
+Clark shows that an unregulated, open-access fishery tends toward a bionomic
+equilibrium in which fishing effort expands until economic rents are fully
+dissipated, frequently leaving the stock well below the level that maximizes
+sustainable yield. He then applies optimal control theory to derive the stock
+level that maximizes the present value of harvest revenue under discounting,
+showing that the optimal approach to this target is often a ``most rapid
+approach'' policy. Clark also analyzes regulatory instruments, including
+quotas, effort limits, and taxes on catch or effort, and shows that a suitably
+chosen tax can, in principle, steer self-interested harvesters toward the
+socially optimal outcome. However, determining that tax requires detailed
+knowledge of the stock dynamics and harvesters' costs. Our project builds
+directly on this framework: the governor's extraction charges act as a
+corrective tax intended to prevent the overexploitation predicted under open
+access. Rather than deriving the optimal charge analytically, we ask whether a
+PPO governor can learn an effective charging policy when the harvesters'
+response parameters are unknown and vary across populations. Clark's analysis
+therefore provides the economic motivation for charge-based regulation and the
+logistic surplus-production growth model on which our simulator is based. Our
+welfare reward, however, is our own modeling choice rather than Clark's
+present-value revenue objective: it applies a concave benefit to individual
+harvests and adds explicit intervention and depletion terms.
+
+Reed \cite{reed1979escapement} studies optimal harvesting of a renewable
+resource whose recruitment is subject to random environmental fluctuations.
+Using a stochastic stock-recruitment model in which the population in the next
+period depends on the number of individuals left after harvest, multiplied by a
+random shock, Reed proves that a constant-escapement feedback policy maximizes
+expected discounted net revenue, provided that unit harvesting costs satisfy
+certain conditions. Under this policy, the manager harvests the stock down to a
+fixed target level whenever the population exceeds it and does not harvest
+otherwise. Reed then compares the optimal escapement levels of the stochastic
+and deterministic models, showing that the relationship depends on how
+harvesting costs vary with stock abundance and that, in most cases, the
+stochastic escapement level is no lower than the deterministic one. This result
+remains a standard benchmark in fisheries management and is the
+constant-escapement strategy against which Lapeyrolerie et
+al.\ \cite{lapeyrolerie2022conservation} compare their learned TD3 policy. Our
+simulator uses the same harvest-then-growth structure, with escapement $X_t$ as
+the argument of the growth function, so Reed's formulation applies directly to
+its deterministic dynamics. We use an informed escapement controller as a
+reference rather than as a feasible competitor. Like our governor, it acts only
+through the charge, but it knows each harvester's parameters $(a_i,b_i)$ and
+chooses the charge whose induced harvest is closest to $S_t-X^*$. Because our
+objective is concave, includes an intervention cost and a depletion penalty,
+and the charge is bounded, Reed's optimality conditions do not hold in general,
+so this controller is not an upper bound. In the special case of a linear
+benefit, no intervention cost, and charge bounds wide enough to implement any
+target harvest, our problem coincides with the zero-cost revenue problem Reed
+analyzes (the depletion penalty does not bind near the target), and the
+deterministic optimal escapement satisfies $\gamma_G f'(X^*)=1$. For our growth
+function $f(X)=X+rX(1-X/K)$, this gives
+\[
+    X^*=\frac{K}{2r}\left(1+r-\frac{1}{\gamma_G}\right),
+\]
+slightly below $K/2$ for $\gamma_G=0.99$. Comparing the learned governor with
+this reference therefore isolates the cost of not knowing the population's
+response parameters, although under our full objective the learned governor
+may also exceed it.
+
+\subsection{Reinforcement Learning for Fisheries Management}
+
+Lapeyrolerie et al.\ \cite{lapeyrolerie2022conservation} investigate the
+application of deep reinforcement learning to ecological conservation problems,
+demonstrating how existing ecological models can be incorporated into RL
+environments for sequential decision-making. In their fisheries management
+experiment, the authors use Twin Delayed Deep Deterministic Policy Gradient
+(TD3), a model-free deep RL algorithm, to learn harvest quotas from simulated
+fish population dynamics. The learned policy achieves nearly optimal cumulative
+rewards when compared against an analytically derived constant-escapement
+strategy. That benchmark targets the biomass at maximum sustainable yield,
+adjusted for discounting; under logistic growth without discounting, this is
+$K/2$, the target our informed reference initially uses. They also examine ecological tipping points,
+demonstrating that deep RL can outperform a heuristic management policy under
+more complex environmental dynamics. These results highlight the potential of
+combining ecological simulations with reinforcement learning to evaluate
+long-term management decisions without relying exclusively on historical
+observations. Our project adopts a similar simulation-based approach, modeling
+renewable fish stocks and training a governor to balance resource
+sustainability with collective welfare. However, unlike their direct regulation
+of harvest quotas, our governor indirectly controls extraction by setting
+charges that influence the behavior of heterogeneous harvesters. Because the
+governor cannot observe individual harvester parameters, it must infer
+population responsiveness from observed resource and extraction histories. We
+also extend the evaluation toward generalization across different population
+compositions, comparing PPO and RecurrentPPO against conventional feedback
+controllers and an informed escapement reference. Their work provides both
+methodological support for integrating ecological models with deep RL and a
+useful benchmark for evaluating whether learned governance offers advantages
+over established resource-management strategies.
+
+Ju et al.\ \cite{ju2025offline} investigate sustainable fisheries management
+under uncertainty using a model-based offline reinforcement learning approach.
+The authors formulate fish population dynamics as a partially observable Markov
+decision process (POMDP), where the true fish biomass is unobserved, fishing
+effort serves as the management action, and catches provide observations and
+rewards. Their approach first estimates a POMDP fishery model from potentially
+incomplete and noisy catch and effort data using a least-squares method, and
+then computes an optimal policy for the learned POMDP. Their experiments
+demonstrate that effective policies can be learned even with imperfect data and
+inaccuracies in the estimated ecological model. However, they also find that
+the dynamics become non-identifiable when the historical effort level varies
+too little and the fishery is stochastic. The same issue arises in our setting:
+if the charge barely varies, aggregate extraction cannot reveal how responsive
+the harvesters are, which is why our governor observes recent charges as well
+as recent extraction. Our project similarly examines the trade-off between
+economic benefits from harvesting and long-term resource sustainability.
+However, rather than using offline RL to estimate uncertain population
+dynamics, our governor uses online PPO within a simulation where current stock
+is directly observable and regeneration follows a deterministic model.
+Additionally, rather than directly controlling fishing effort, our governor
+indirectly regulates extraction through charges imposed on heterogeneous
+harvesters whose individual response parameters are unknown. Thus, while Ju et
+al.\ focus on uncertainty in ecological dynamics and incomplete observations,
+our project emphasizes uncertainty in harvester behavior and the ability of
+learned governance policies to generalize across different populations.
+
+\subsection{Learned Governance and Common-Pool Resources}
+
+Zheng et al.\ \cite{zheng2022aieconomist} introduce the AI Economist, a two-level
+multi-agent reinforcement learning framework in which both a social planner and
+self-interested economic agents learn policies using Proximal Policy
+Optimization (PPO)~\cite{schulman2017ppo}. The planner sets marginal income tax
+rates to maximize social welfare, while individual agents adapt their behavior
+in response to these policies. The planner chooses a tax schedule at the start
+of each tax period (ten 100-step tax years per episode) while observing
+agent-level information such as each agent's inventory, and it is trained
+under two social-welfare objectives: a utilitarian objective and the product of
+productivity and income equality, with equality based on the Gini coefficient.
+Because simultaneous learning introduces
+instability, the authors employ curriculum learning to gradually introduce
+labor costs and taxation, alongside entropy regularization to encourage
+exploration and prevent premature convergence. The learned policies are
+evaluated against a free-market economy without taxation, a progressive U.S.
+federal tax schedule, and the analytical tax framework of Saez, and improve on
+these baselines in both utilitarian social welfare and the
+equality--productivity trade-off. Their experiments also demonstrate emergent
+economic behaviors, including labor specialization and strategic tax avoidance,
+that are difficult to capture through traditional analytical models. Our
+project similarly uses PPO to learn a governance policy that influences
+self-interested resource users through economic incentives. However, rather
+than training both the governor and harvesters, we simplify the problem by
+assigning harvesters fixed response parameters sampled from heterogeneous
+populations, allowing us to isolate the governor's learning problem. While this
+limits the emergence of strategic behavior, the resulting resource dynamics and
+aggregate population responses can still produce complex outcomes. The AI
+Economist's training strategies may inform our approach if learning
+instability arises. Its baselines also map onto ours: the Saez framework plays
+a role similar to our informed reference, a policy derived from economic theory
+rather than learned, while its conventional tax schedules motivate our fixed
+and adaptive extraction-charge controllers. Unlike the AI Economist's planner,
+however, our governor observes only aggregate extraction rather than
+agent-level information, although our inequality metric uses the same Gini
+coefficient, applied to cumulative harvests.
+
+Perolat et al.\ \cite{perolat2017commonpool} investigate common-pool resource
+(CPR) appropriation problems, where self-interested agents are incentivized to
+maximize their individual resource consumption, potentially leading to the
+depletion of shared resources. Although traditional non-cooperative game theory
+predicts such outcomes, human communities have demonstrated the ability to
+self-organize and manage shared resources sustainably. To investigate these
+dynamics, the authors develop a partially observable multi-agent environment in
+which independent agents use deep Q-learning (DQN) to maximize rewards by
+collecting apples from a shared, renewable resource pool. Apple regeneration
+depends on the remaining resource stock, creating a trade-off between immediate
+consumption and long-term sustainability. Agents can also temporarily exclude
+competitors from harvesting through a time-out mechanism, which removes
+targeted agents for 25 time steps. To summarize emergent group behavior, the
+authors define four social outcome metrics: efficiency (the average return
+across agents), equality (based on the Gini coefficient), sustainability (the
+average time at which rewards are collected), and peace (the average number of
+untagged agent-steps). The authors find that learning passes through distinct
+phases: after an initial naive phase, agents learn to appropriate so
+effectively that they deplete the resource, and learned exclusion through
+tagging can then improve sustainability by reducing competition, although
+potentially at the expense of equality. Our project similarly examines the tension between individual
+economic incentives and collective resource sustainability. However, rather
+than relying on agents to develop their own mechanisms for regulating resource
+consumption, we adopt a top-down governance approach in which a PPO-trained
+governor imposes extraction charges on harvesters with fixed, heterogeneous
+response parameters. The governor must balance the economic benefits of
+harvesting against the long-term sustainability of the stock, with penalties
+for allowing it to fall below a critical threshold. Our evaluation metrics
+mirror Perolat et al.'s: total harvest corresponds to efficiency, the Gini
+coefficient of cumulative harvest to equality, and depletion rate and recovery
+time to sustainability. Peace has no analogue, because our harvesters cannot
+exclude one another.
+
+Leibo et al.\ \cite{leibo2021meltingpot} introduce Melting Pot, a benchmark for
+evaluating the generalization capabilities of multi-agent reinforcement
+learning (MARL) algorithms. The authors argue that evaluating agents only in
+familiar environments or against agents encountered during training provides
+an incomplete measure of their ability to adapt to novel social situations.
+To address this, Melting Pot introduces a collection of test scenarios that
+combine familiar environments with unfamiliar populations of agents, allowing
+researchers to assess how well learned policies generalize without additional
+training. Each scenario pairs a substrate, the physical environment that the
+focal population experiences during training, with a background population of
+pretrained agents that the focal population has never encountered, and focal
+agents are evaluated zero-shot. Scenarios differ in whether focal agents form
+the majority of players (resident mode) or the minority (visitor mode). Their
+experiments reveal that policies trained to maximize collective rewards can
+sometimes generalize less effectively to unfamiliar social situations than
+those trained to maximize individual rewards. Although our project differs in
+that only the governor learns while individual harvesters follow fixed response
+functions, the paper provides a useful framework for evaluating policy
+generalization. Specifically, we will train our PPO governor on heterogeneous
+harvester populations and evaluate its performance on previously unseen
+populations, including those with greater proportions of aggressive or less
+responsive harvesters. In Melting Pot's terms, our governor is the focal agent
+and the harvesters form the background population, although ours are scripted
+rather than pretrained. Raising the share of aggressive or less responsive
+harvesters at evaluation is loosely analogous to moving from resident to
+visitor mode, since the governor faces progressively fewer harvesters
+resembling those it trained with. This allows us to assess whether the
+governor learns a robust regulatory policy rather than one that performs well
+only under the population conditions encountered during training.
+
+\subsection{Policy Optimization under Partial Observability}
+
+Schulman et al.\ \cite{schulman2017ppo} introduce Proximal Policy Optimization
+(PPO), a family of policy-gradient methods designed to retain the stability of
+Trust Region Policy Optimization (TRPO) while being considerably simpler to
+implement. TRPO restricts each policy update by enforcing a constraint on the
+KL divergence between the old and new policies, which requires second-order
+optimization. PPO instead maximizes a clipped surrogate objective,
+\[
+    L^{\mathrm{CLIP}}(\theta)
+    =\hat{\mathbb{E}}_t\!\left[\min\!\left(
+    \rho_t(\theta)\hat{A}_t,\;
+    \operatorname{clip}\!\left(\rho_t(\theta),
+    1-\epsilon_{\mathrm{clip}},1+\epsilon_{\mathrm{clip}}\right)\hat{A}_t
+    \right)\right],
+    \qquad
+    \rho_t(\theta)=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\theta_{\mathrm{old}}}(a_t\mid s_t)},
+\]
+where $\hat{A}_t$ is an advantage estimate. Taking the minimum removes the
+incentive to move the probability ratio outside
+$[1-\epsilon_{\mathrm{clip}},1+\epsilon_{\mathrm{clip}}]$, allowing multiple
+epochs of minibatch stochastic gradient ascent on each batch of collected
+experience without destructively large updates. The authors also evaluate an
+adaptive KL-penalty variant, but find that the clipped objective performs
+better. Combined with a learned value function, generalized advantage
+estimation, and an entropy bonus, PPO outperforms other online policy-gradient
+methods on MuJoCo continuous-control tasks; on Atari games, it is
+significantly more sample-efficient than A2C and performs similarly to ACER
+while being much simpler. PPO serves as the core learning algorithm for our
+governor, and is also used by Zheng et al.\ \cite{zheng2022aieconomist} to
+train their tax-setting planner. Its support for continuous action spaces suits
+our setting, where the governor selects an extraction charge each time step.
+Although on-policy methods are less sample-efficient than off-policy
+alternatives, our fishery simulation is computationally inexpensive, so the
+stability and simplicity of PPO outweigh this cost. Using PPO for both the
+feedforward and recurrent governors also ensures that performance differences
+can be attributed to memory rather than to the underlying optimization
+algorithm.
+
+Ni et al.\ \cite{ni2022recurrent} investigate the effectiveness of recurrent
+model-free reinforcement learning for partially observable Markov decision
+processes (POMDPs). By incorporating recurrent neural networks (RNNs), such as
+LSTMs and GRUs, into conventional RL algorithms, agents can retain information
+from previous observations to infer hidden states and improve decision-making.
+Although earlier research reported poor or unstable performance from recurrent
+RL methods, the authors demonstrate that careful architectural design and
+hyperparameter selection can achieve performance comparable to or better than
+specialized POMDP algorithms. They identify several implementation challenges,
+including unstable gradients when recurrent actor and critic networks share
+parameters, generally weaker results with on-policy algorithms, and
+difficulties learning long-term dependencies when processing lengthy observation
+sequences. To address these limitations, the authors recommend separating
+recurrent actor and critic networks, considering off-policy algorithms such as
+TD3 or SAC, and tuning the RNN context length according to the task. Their
+experiments demonstrate that these design choices can substantially improve
+learning performance. Our project similarly addresses partial observability,
+as the governor observes the stock and aggregate harvesting behavior but cannot
+directly observe individual harvester parameters. We will compare feedforward
+PPO using a fixed five-step observation history against RecurrentPPO, which
+uses an LSTM to retain information across time steps. Drawing on Ni et al.'s
+findings, we will monitor recurrent training stability and tune RecurrentPPO's
+hyperparameters to determine whether learned memory improves governance
+performance under heterogeneous and noisy harvester responses. However, unlike
+the authors' primarily off-policy approach, our implementation retains
+on-policy PPO to maintain consistency between the two architectures and
+isolate the benefits of recurrent memory. Because Ni et al.\ find that
+on-policy recurrent methods generally perform worse than off-policy ones,
+although with exceptions, a weaker RecurrentPPO result would not
+by itself show that memory is unhelpful for governance; it could instead
+reflect the on-policy setting.
+
+\subsection{Software and Environment Design}
+
+The Gymnasium library \cite{gymnasium_docs}, maintained by
+the Farama Foundation as the successor to OpenAI Gym, defines a standard
+interface between reinforcement learning environments and learning algorithms.
+Each environment specifies its observation and action spaces and implements a
+\texttt{reset} method, which returns an initial observation and auxiliary
+information, and a \texttt{step} method, which applies an action and returns
+the next observation, the reward, two episode-ending flags, and auxiliary
+information. These flags separate episode endings into two cases: \emph{terminated}, indicating that the
+environment reached a terminal state, and \emph{truncated}, indicating that
+the episode was cut off for an external reason such as a time limit. This
+distinction matters for value estimation, since an algorithm should bootstrap
+from the value of the next state after a truncation but not after a true
+termination. The library also provides wrappers for modifying observations,
+actions, and rewards, vectorized environments for parallel data collection,
+and an environment checker that verifies compliance with the API. Our project
+implements the fishery as a custom Gymnasium environment. The observation
+contains the normalized stock and the previous five steps of aggregate
+extraction and charges; the action is a normalized charge $u_t\in[-1,1]$; and
+the reward combines a concave harvest benefit, an intervention cost, and a
+depletion penalty. Because our 200-step limit is a training cutoff rather than
+a terminal state, the environment reports it through the \emph{truncated}
+flag, so value targets are bootstrapped rather than treated as zero, and
+depletion never sets \emph{terminated}. Adopting this standard interface allows
+the environment to be used directly with Stable-Baselines3 and lets the PPO
+governor, the RecurrentPPO governor, and the conventional feedback controllers
+all be evaluated on an identical environment. It also simplifies constructing
+training and held-out evaluation environments with different harvester
+population compositions.
+
+Pardo et al.\ \cite{pardo2018timelimits} distinguish two uses of time limits in
+reinforcement learning. When the task itself is time-limited, the remaining
+time should be included in the observation to preserve the Markov property.
+When the objective extends over an indefinite horizon and limits only
+diversify training experience, the authors argue that a timeout should not be
+treated as an environmental termination and propose partial-episode
+bootstrapping, which continues to bootstrap from the value of the final state.
+They show empirically that both corrections improve the performance and
+stability of tabular Q-learning and PPO. Our governor is in the second case:
+the 200-step limit is a training cutoff, not the end of the fishery's economic
+life. We therefore return it as a truncation and bootstrap from the final
+state rather than adding remaining time to the observation. Without this,
+value targets near the cutoff would ignore the future, and because the
+governor does not observe the time step, those targets would be aliased with
+identical states earlier in the episode, biasing the critic toward
+undervaluing future stock.
+
+Raffin et al.\ \cite{raffin2021sb3} present Stable-Baselines3 (SB3), a PyTorch
+library of model-free deep reinforcement learning algorithms, including A2C,
+DDPG, DQN, HER, PPO, SAC, and TD3. The authors emphasize reliability as their
+primary goal, noting that small implementation details can significantly affect
+the performance of RL algorithms and that results are often difficult to
+reproduce. To address this, SB3 maintains high unit-test coverage, includes type
+hints and extensive documentation, and benchmarks each algorithm against
+reference implementations. All algorithms share a consistent interface, so
+switching between them requires minimal code changes, and the library is
+designed to work directly with Gym-style environments. More experimental
+algorithms are kept in a separate companion package, SB3-Contrib, which
+preserves the stability of the core library. Our project uses SB3's PPO
+implementation to train the feedforward governor, which allows us to focus on
+environment design and evaluation rather than reimplementing the learning
+algorithm. Relying on a well-tested implementation also strengthens our
+experimental conclusions: if the learned governor fails to outperform the
+conventional feedback controllers, this is more likely to reflect a
+limitation of the problem formulation or the observation design than an
+implementation error. Furthermore, because RecurrentPPO is built on the same
+codebase, the feedforward and recurrent governors share training procedures,
+logging, and evaluation tools, keeping the two architectures as comparable as
+possible.
+
+The Stable-Baselines3-Contrib RecurrentPPO documentation
+\cite{sb3contrib_recurrentppo} describes an extension of SB3's PPO that
+supports recurrent policies using long short-term memory (LSTM) networks. Apart
+from the addition of the recurrent layers, the algorithm behaves the same as the
+core PPO implementation, using the same clipped objective and training loop.
+The provided policies include \texttt{MlpLstmPolicy} for vector observations, along
+with convolutional and dictionary-observation variants. By default, the policy
+uses a single LSTM layer with 256 hidden units, and the actor and critic do not
+share an LSTM, as the critic is given its own recurrent network. During
+evaluation, the user must pass the LSTM hidden and cell states returned at each
+step back into the policy, together with episode-start flags that reset the
+hidden states at the beginning of new episodes. The documentation reports
+results comparing RecurrentPPO against standard PPO on environments where
+velocity information is removed from the observation, both with and without
+frame stacking, a common test for whether memory can recover hidden
+information. Frame-stacked PPO corresponds directly to our feedforward governor
+with a fixed history. The accompanying report also notes that hyperparameters
+were tuned for PPO rather than for RecurrentPPO, a caution we keep in mind when
+comparing the two governors under matched step budgets. This implementation
+provides the recurrent governor in our comparison. Its default use of separate
+actor and critic LSTMs aligns with Ni et al.'s \cite{ni2022recurrent}
+recommendation for stable recurrent training. Unlike Ni et al.'s
+implementations, however, it exposes no explicit context-length parameter: the
+length of the sequences it backpropagates through is set by its rollout and
+minibatch settings and by episode boundaries. Our feedforward governor receives
+the current stock together with the previous five steps of aggregate
+extraction and charges, whereas the RecurrentPPO governor receives one step of
+this information at a time (the current stock, the most recent aggregate
+extraction, and the most recent charge) and must learn what to retain across
+time steps. Because both governors share the same PPO implementation,
+comparing them isolates whether learned memory improves the governor's ability
+to infer population responsiveness compared with an explicit, fixed-length
+history.
+
+\subsection{Summary}
+
+Prior work derives corrective charges analytically under known stock dynamics
+and harvester costs~\cite{clark2010bioeconomics,reed1979escapement}, learns
+direct harvest or effort controls~\cite{lapeyrolerie2022conservation,ju2025offline},
+studies self-organization among learning harvesters without an external
+regulator~\cite{perolat2017commonpool}, or learns governance with agent-level
+observations and co-adapting agents~\cite{zheng2022aieconomist}. None of the
+work surveyed here evaluates a learned, price-based regulator that observes
+only aggregate responses from heterogeneous harvesters and is tested zero-shot
+on shifted populations, in the spirit of Melting
+Pot~\cite{leibo2021meltingpot}. That combination is the gap our project
+targets.

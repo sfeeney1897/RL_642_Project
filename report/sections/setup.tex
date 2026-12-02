@@ -1,0 +1,93 @@
+% ============================================================================
+% Experimental setup and evaluation         Owner: Sean   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Starts from the survey's "Main Experiments and Evaluation" and "Stretch Goal"
+% (Nov 9). Sources: experiments/evaluate.py, experiments/stats.py,
+% evaluation/metrics.py, docs/design/baselines-and-scenarios.md (scenario table).
+%   - The 9 scenarios, one factor at a time: training mix; 50/75/100% aggressive;
+%     healthy start S_0 ~ U[0.8K, K]; depleted start S_0 ~ U[0.1K, 0.2K] (below
+%     the training range); demand noise sigma = 0.02; recruitment shocks (log-sd
+%     0.2); aggressive entry (at step 100 each harvester leaves w.p. 0.5 and every
+%     newcomer is aggressive). Recovery is feasible in all of them
+%     (pilots/results/scenarios.json).
+%   - Every controller plays the same 500 held-out episodes (seeds
+%     100,000-100,499), deterministic actions, 200 steps. A 400-step pass checks
+%     for delayed depletion (Appendix~\ref{app:h400}).
+%   - Metrics as in the survey text below. The Gini is per harvester slot (say
+%     so); non-recoveries are counted, not dropped.
+%   - Statistics: crossed design (training seeds x episodes): seed SE, paired
+%     episode SE, 95% two-way bootstrap CI (10,000 replicates). With 5 seeds the
+%     seed part is rough; say so.
+%   - The stretch goal became the aggressive-entry scenario; training has no
+%     fleet changes.
+% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+
+During training, we will resample populations each episode
+and randomize initial stock, initially using
+\[
+    S_0\sim\mathcal{U}[0.2K,K].
+\]
+This exposes the governor to healthy and depleted conditions
+before evaluating population shifts.
+
+Frozen governor policies will be evaluated on:
+\begin{enumerate}
+    \item New populations from the training distribution.
+    \item Populations with a larger proportion of aggressive
+    or less responsive harvesters.
+    \item Both healthy and depleted initial stocks within
+    the training range.
+    \item Noisy-response conditions, with matched tests
+    across controllers.
+\end{enumerate}
+
+We will vary population composition, initial stock, and noise
+separately where possible to distinguish their effects.
+
+The main metrics will be:
+\begin{itemize}
+    \item \textbf{Discounted collective return:} measured over
+    a common evaluation horizon, with longer rollouts used
+    to check for delayed depletion.
+    \item \textbf{Episode depletion rate:} the fraction of
+    episodes with any stock below $S_{\mathrm{crit}}$.
+    \item \textbf{Intervention cost:} cumulative
+    $c\tau_t/\tau_{\max}$.
+    \item \textbf{Recovery time:} for depleted starts, the
+    first step at which stock reaches $K/2$ and remains
+    above that threshold for ten consecutive steps.
+    \item \textbf{Harvest inequality:} the Gini coefficient
+    of cumulative harvest across agents, alongside total
+    harvest. Zero-total-harvest episodes will be reported
+    separately.
+\end{itemize}
+
+Episodes that fail to recover will be reported as
+non-recoveries rather than omitted from recovery statistics.
+We will initially target five independent training seeds,
+use held-out evaluation episodes, and report uncertainty
+while distinguishing training-seed variation from
+episode variation.
+
+The main test is whether learned regulation improves upon
+tuned adaptive rules and whether any improvement persists
+under unfamiliar populations. We will not assume that RL
+must outperform these baselines.
+
+\subsection{Aggressive Entry: Our Stretch Goal}
+\label{sec:stretch}
+
+Our primary stretch goal is an unannounced population change
+during an episode. We will replace several harvesters with
+more aggressive or less responsive agents and measure
+the governor's adjustment, welfare loss, and depletion risk.
+
+A separate possible extension is a bank of pretrained
+harvesters with different discount factors. Simultaneous
+learning by governor and harvesters, strategic evasion,
+and comparisons across multiple governance institutions
+remain outside the initial scope.
