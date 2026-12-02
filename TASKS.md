@@ -12,8 +12,8 @@ Mark a task done by changing `[ ]` to `[x]` and pushing. If you swap tasks or tr
 |---|---|---|
 | Code | Simulator, validation tests, baselines, informed reference, evaluation scenarios | PPO and RecurrentPPO training, hyperparameters, evaluation harness, metrics, statistics, figures |
 | Report | Introduction, related work, problem formulation, baselines, environment parameter choices | Methods, experimental setup, results, RL hyperparameter choices |
-| Also owns | README, video editing and unlisted upload | Main training runs, final report PDF |
-| Video | The problem, the simulator, the baselines (about 2 min) | The learning approach and the results (about 2 min) |
+| Also owns | README, final report PDF (from Dec 1) | Main training runs, video editing and unlisted upload (from Dec 1) |
+| Video | Part 1 of `video/script.md`: the question, the problem, the simulator, the baselines (about 2:20) | Part 2: the governors, the evaluation, the results, the takeaways (about 2:20) |
 
 ## Ahad: simulator and controllers
 
@@ -29,23 +29,24 @@ This track is the critical path: the real experiments can't start until the simu
   - `python -m pilots.run_pilots` ran 16 configurations at 200 episodes each and chose τ_max = 3. The other values stayed; σ = 0.02 is for the noise scenario only. Fleet changes are off in training: Claude's call, recorded as an override, with evidence in `pilots/results/change_effect.json`.
   - `pilots/results/chosen.json` has the search space, the trial count and the reason for each value, and the `FisheryConfig` defaults are now those values.
   - `pilots/results/ppo_check.json` is the PPO learnability check. PPO with default settings, trained on the fixed fleet, scores 8.74 and 8.81 on held-out seeds at 300,000 steps, against 8.89 for the informed reference and −1.55 for the best constant.
-- [ ] **Mon Nov 30** (moved from Tue Nov 24; Ahad is away Nov 27–29) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. Built and tuned on Nov 25 on the branch `ahad-baselines`: `make_baselines(env)` in `fishery/controllers.py`, tuned by `pilots/tune_baselines.py`, with results in `pilots/results/baselines.json`. The stock rule scores 8.65 against the informed reference's 8.76 on validation seeds. Ahad reviews it on Mon Nov 30, then it goes in a PR.
+- [x] **Mon Nov 30** (moved from Tue Nov 24; Ahad is away Nov 27–29) · **Baselines.** No charge, constant charge, stock-dependent rule and adaptive feedback rule, each tuned on validation episodes with the search logged. Built and tuned on Nov 25 on the branch `ahad-baselines`: `make_baselines(env)` in `fishery/controllers.py`, tuned by `pilots/tune_baselines.py`, with results in `pilots/results/baselines.json`. The stock rule scores 8.65 against the informed reference's 8.76 on validation seeds. It reached `main` through Sean's PR #4 on Mon Nov 30.
 - [x] **Sun Nov 22** (moved up from Tue Nov 24) · **Informed escapement reference** that knows every harvester's parameters. Done: `InformedEscapement` in `fishery/controllers.py`, with a frozen variant that keeps the fleet from the start of the episode. Also added on Nov 25: `FleetBlindEscapement`, the same rule assuming the training mix's average fleet, which reads only the stock.
-- [ ] **Mon Nov 30** (moved from Sun Nov 29) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`). Built on Nov 25 on `ahad-baselines`: `fishery/scenarios.py` (`make_env(name)`, 9 scenarios, including `recruitment_shocks`, which adds Reed-style random regrowth to test realism). The feasibility check found recovery feasible in all of them (`pilots/results/scenarios.json`). Review it Mon Nov 30.
+- [x] **Mon Nov 30** (moved from Sun Nov 29) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`). Built on Nov 25 on `ahad-baselines`: `fishery/scenarios.py` (`make_env(name)`, 9 scenarios, including `recruitment_shocks`, which adds Reed-style random regrowth to test realism). The feasibility check found recovery feasible in all of them (`pilots/results/scenarios.json`). It reached `main` through Sean's PR #4 on Mon Nov 30.
 - [ ] *If time allows:* the DP reference, and sensitivity sweeps over ε, r, S₀, c, λ, S_crit and the linear-benefit variant.
 
-**Report sections** (draft by Wed Dec 2)
+**Report sections** (draft by Wed Dec 2). The report is `report/main.tex`, with one file per section in `report/sections/` (set up Tue Dec 1). The top of each file says what goes in it, and the survey's text is already in the sections it covered.
 
-- [ ] Introduction and motivation
-- [ ] Related work, trimmed from the literature survey
-- [ ] Problem formulation, updated with the final parameter values
-- [ ] Baselines and the informed reference
-- [ ] How the environment and baseline parameters were chosen
+- [ ] Introduction and motivation (`intro.tex`)
+- [ ] Related work, trimmed from the literature survey (`related_work.tex`)
+- [ ] Problem formulation, updated with the final parameter values (`formulation.tex`)
+- [ ] Baselines and the informed reference (`baselines.tex`)
+- [ ] How the environment and baseline parameters were chosen (`params_env.tex`)
 
 **Deliverables**
 
 - [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result.
-- [ ] **Thu Dec 3** · **Video.** Record the problem, simulator and baselines segment, then edit the full video and upload it to YouTube as unlisted.
+- [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
+- [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1, since Sean now edits the video). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it's private).
 
 ## Sean: learning and evaluation
 
@@ -77,23 +78,23 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 
 **Report sections** (draft by Wed Dec 2)
 
-- [ ] Methods: the two governors, observation design, training setup
-- [ ] Experimental setup and evaluation protocol
-- [ ] Results, with figures and tables
-- [ ] How the RL hyperparameters were chosen
+- [ ] Methods: the two governors, observation design, training setup (`methods.tex`)
+- [ ] Experimental setup and evaluation protocol (`setup.tex`)
+- [ ] Results, with figures and tables (`results.tex`)
+- [ ] How the RL hyperparameters were chosen (`params_rl.tex`)
 
 **Deliverables**
 
-- [ ] **Thu Dec 3** · **Video.** Record the learning approach and results segment.
-- [ ] **Thu Dec 3** · **Final PDF.** Merge the sections, put the video link at the top with the GitHub link (or attach a zip if the repo stays private), compile and check the citations.
+- [ ] **Thu Dec 3** · **Video.** Record Part 2 of `video/script.md`, join it with Ahad's Part 1, export an mp4 of 5 minutes or less, and upload it to YouTube as unlisted (changed Tue Dec 1).
+- ~~**Thu Dec 3** · **Final PDF.**~~ Moved to Ahad on Tue Dec 1, since Sean now edits the video.
 
 ## Together
 
 - [ ] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format. Status on Nov 22: Ahad decided that the governor sees H (not Q), that a population's composition is a random draw, and that the history starts as zeros at reset. The interface is written up in `docs/design/fishery-env.md`, and Sean's OK on all of it is pending in the Handoff 1 PR. The pilot ranges come with the pilot runs.
 - [ ] **Ongoing** · **Code review.** Each of you reviews the other's code before it lands on `main`.
-- [ ] **Mon Nov 30** · **Results review.** Look at the figures together and agree on what the report claims.
+- [x] **Tue Dec 1** (moved from Mon Nov 30) · **Results review.** The report's main claim: both learned governors match the tuned stock rule in-distribution; under zero-shot shifts to more aggressive fleets, memory is what makes learning generalize (RecurrentPPO − PPO at 100% aggressive: +5.75, 95% CI [+0.97, +12.82]); and neither clearly beats the stock rule once seed variation counts (+0.41 [−0.10, +0.77]). The top of `report/sections/results.tex` has the numbers.
 - [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of strengths and weaknesses, and the conclusion.
-- [ ] **Thu Dec 3** · **Video intro and proofreading.** Record the intro together and proofread each other's sections.
+- [ ] **Thu Dec 3** · **Proofreading.** Proofread each other's sections. The video has no joint intro any more: we record separately, Ahad opens it and Sean closes it.
 - [ ] **Fri Dec 4** · **Submit by 11:59pm.** One of you uploads the report to Canvas. Each of you uploads your own contribution statement.
 
 ## Schedule and handoffs
@@ -107,7 +108,7 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 | Fri Nov 27 – Sun Nov 29 | Sean | Ahad is away. Sean reviews and merges PR #3, then tunes the RL hyperparameters and starts the main training runs on the frozen config. |
 | **Tue Dec 1** (moved from Mon Nov 30) | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
 | Tue Dec 1 – Wed Dec 2 | Both | Write sections and the README |
-| Thu Dec 3 | Both | Record the video; Ahad edits and uploads it while Sean assembles the PDF; proofread each other's sections |
+| Thu Dec 3 | Both | Record the video separately: Ahad sends Part 1 to Sean, who joins the parts and uploads it. Ahad assembles the PDF. Proofread each other's sections |
 | Fri Dec 4 | Both | Buffer day; submit by 11:59pm |
 
 ## Worth knowing

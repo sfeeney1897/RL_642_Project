@@ -1,0 +1,112 @@
+% ============================================================================
+% Results                                   Owner: Sean   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Main claim (decided Tue Dec 1):
+%   Both learned governors match a tuned stock-dependent rule in-distribution.
+%   Under zero-shot shifts to more aggressive fleets, memory is what makes
+%   learning generalize: RecurrentPPO stays close to the tuned rule and almost
+%   never depletes the stock, while PPO's generalization depends on its seed.
+%   Neither clearly beats the tuned rule under the shifts once seed variation
+%   is counted.
+% Numbers (200 steps; RecPPO / PPO / stock rule / informed):
+%   training mix 8.76 / 8.74 / 8.70 / 8.82; 100% aggressive 6.81 / 1.06 / 6.41 /
+%   7.64; depleted episodes at 100% aggressive 0.6% / 17.4% / 0%.
+%   RecPPO - PPO at 100%: +5.75 [+0.97, +12.82]. RecPPO - stock at 100%: +0.41
+%   [-0.10, +0.77]. RecPPO - stock: shocks +0.15 [+0.13, +0.18], entry +0.11
+%   [+0.05, +0.15], training +0.06 [+0.04, +0.08]. RecPPO - PPO with noise
+%   +0.03 [-0.02, +0.07]: memory didn't help there.
+% Also say:
+%   - PPO's seed 1 falls to -12.4 at 100% aggressive and depletes 48% of episodes.
+%   - The informed reference is not an upper bound: RecurrentPPO beats it with
+%     recruitment shocks (8.17 vs 8.08).
+%   - The stock rule's low recovery share is an artifact of the metric: it
+%     holds the stock just below K/2.
+%   - RecurrentPPO's final policies are unstable (6.94 +- 1.18 on the training
+%     mix), so the checkpoint rule matters (Table~\ref{tab:best-vs-final}).
+%   - The 400-step pass gives the same ranking (Appendix~\ref{app:h400}).
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\todo{Write the results from the list at the top of this file.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fleet_shift.pdf}
+  \caption{Zero-shot fleet shifts, on the same 500 held-out episodes per
+    scenario. Left: mean discounted return as the share of aggressive
+    harvesters grows (training: 25\%). Error bars are 95\% two-way bootstrap
+    intervals over training seeds and episodes; small dots are individual
+    training seeds (one PPO seed, at $-12.4$, is below the axis); the dashed
+    line is the informed reference, which knows the fleet. Right: share of
+    episodes in which the stock fell below $S_{\mathrm{crit}}$.}
+  \label{fig:fleet-shift}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{other_scenarios.pdf}
+  \caption{The other scenarios: return minus the informed reference's, with
+    95\% two-way bootstrap intervals; small dots are individual training seeds.
+    Positive values beat the informed reference, which is a reference, not an
+    upper bound.}
+  \label{fig:other-scenarios}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{learning_curves.pdf}
+  \caption{Validation return of every saved policy (every 100k steps) of each
+    training seed; large dots mark the checkpoints kept for evaluation. The
+    lines are the informed reference and the tuned stock rule on the same
+    validation seeds.}
+  \label{fig:learning-curves}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mean discounted return over 200 steps on the same 500 held-out
+    episodes (seeds 100{,}000--100{,}499). $\pm$ is the total standard error
+    over training seeds and episodes. The learned governors are each seed's
+    best validation checkpoint (Section~\ref{sec:methods}).}
+  \label{tab:results-main}
+  \fitwidth{\input{tables/results_main}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Paired return differences, with the seed and episode standard
+    errors and a 95\% two-way bootstrap interval. With 5 training seeds per
+    governor, the seed part of each interval is rough.}
+  \label{tab:results-diffs}
+  \fitwidth{\input{tables/results_diffs}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Episodes (\%) in which the stock fell below
+    $S_{\mathrm{crit}} = 0.1K$.}
+  \label{tab:results-depletion}
+  \fitwidth{\input{tables/results_depletion}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Secondary metrics in three scenarios: cumulative intervention cost,
+    the share of episodes that recover (stock at or above $K/2$ for 10
+    consecutive steps), the median recovery step, the Gini coefficient of
+    cumulative harvest across harvester slots, and total catch. The stock
+    rule's low recovery share is an artifact of the metric: it holds the stock
+    just below $K/2$.}
+  \label{tab:results-secondary}
+  \fitwidth{\input{tables/results_secondary}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Each seed's best validation checkpoint against its final policy
+    (mean $\pm$ total standard error). RecurrentPPO's final policies are
+    unstable.}
+  \label{tab:best-vs-final}
+  \fitwidth{\input{tables/best_vs_final}}
+\end{table}

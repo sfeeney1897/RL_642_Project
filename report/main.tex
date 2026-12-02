@@ -1,0 +1,84 @@
+% Final report for the CSCE 642 course project. Due Fri Dec 4, 2026, 11:59 PM Central.
+% Build it from report/:
+%   mkdir -p build && tectonic --keep-logs --outdir build main.tex
+%   (or: latexmk -pdf -outdir=build main.tex). The PDF lands in build/main.pdf.
+% The build succeeds even when a \cite key or a \ref label is wrong: those only
+% print [?] or ?? in the PDF. This catches them by printing nothing when all is well:
+%   grep -n "undefined" build/main.log
+%
+% Each section is its own file in sections/, so we can both write without merge
+% conflicts. The top of each file says who owns it, what goes in it, and which
+% result files hold its numbers. Where our Nov 9 literature survey covered a
+% section, its text is already in that file; update it to what we built.
+%
+% \todo{...} marks unfinished text and prints in bold. Before submitting, this
+% must print nothing:   grep -n 'todo{' sections/*.tex main.tex
+%
+% Figures are in figures/ and tables in tables/. Two scripts make them:
+% python -m pilots.figures and python -m experiments.figures.
+% The tables need booktabs.
+%
+% AI use: Claude Code (Opus 5.5) set up this file and the section skeletons on
+% 2026-12-01 at Ahad's request (see the AI-use section).
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{booktabs}  % the generated tables
+\usepackage{graphicx}  % figures, and \resizebox for the wide tables
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep,leftmargin=*}
+\graphicspath{{figures/}}
+
+\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
+% Shrinks a table to the text width only if it is wider; narrower tables keep their size.
+\newcommand{\fitwidth}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}
+
+% The course wants each member's full name and UIN. An MSc student who wants this
+% project to count for "Course Project Evaluation" adds a note next to their name,
+% e.g. "Ahad Hussain: requested for consideration for Graduate Course Project
+% Evaluation", and attaches the Project Evaluation form (course_context.txt).
+\title{Learning to Govern Self-Interested Agents:\\
+  \large A Learned Extraction Charge for a Shared Fishery}
+\author{Sean Feeney (UIN 237006643) \and Ahad Hussain (UIN 535007416)}
+\date{CSCE 642 Course Project, Fall 2026}
+
+\begin{document}
+\maketitle
+
+% The course wants the video URL at the start of the report, next to the GitHub link.
+\begin{center}
+  \textbf{Code:} \url{https://github.com/sfeeney1897/RL_642_Project}
+  \todo{the repository is private: say a zip of it is attached}\\
+  \textbf{Video:} \todo{the unlisted YouTube URL}
+\end{center}
+
+\input{sections/abstract}
+\input{sections/intro}
+\input{sections/related_work}
+\input{sections/formulation}
+\input{sections/methods}
+\input{sections/baselines}
+\input{sections/setup}
+
+\section{How Parameters Were Chosen}
+\label{sec:params}
+\input{sections/params_env}
+\input{sections/params_rl}
+
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+\input{sections/ai_use}
+
+\bibliographystyle{plain}
+\bibliography{sample}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

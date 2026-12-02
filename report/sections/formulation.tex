@@ -1,0 +1,259 @@
+% ============================================================================
+% Problem formulation                       Owner: Ahad   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Starts from the survey's "Problem Formulation" (lit_survey.tex Sec. 6, Nov 9;
+% our own text). The equations still hold. Sources for the updates:
+% fishery/config.py, fishery/populations.py, docs/design/fishery-env.md, CLAUDE.md.
+%   - Tense: "we will" -> what we built.
+%   - Final values: N = 8, K = 1, r = 0.5, tau_max = 3, epsilon = 0.05,
+%     S_crit = 0.1K, c = 0.05, lambda = 1, gamma_G = 0.99, 200-step episodes,
+%     S_0 ~ U[0.2K, K]. Point to Section~\ref{sec:params} for how each was chosen.
+%   - Harvester types: ordinary a in [0.02, 0.04], b in [0.03, 0.06]; aggressive
+%     a in [0.04, 0.08], b in [0.02, 0.04]. Each harvester's type is drawn
+%     independently: 75% ordinary, 25% aggressive. CLAUDE.md has our sentence on
+%     why ("Population composition: a random draw").
+%   - Observations: write "aggregate catch H_t", not "extraction": the governor
+%     sees H, not the requested Q (decided Nov 21, CLAUDE.md). PPO sees stock/K,
+%     the last 5 catches and the last 5 charges (11 numbers); RecurrentPPO sees
+%     stock/K, the last catch and the last charge (3 numbers). The history starts
+%     as zeros at reset; CLAUDE.md has our sentence on why.
+%   - The 200-step limit is a truncation, not a termination (cite Pardo et al.).
+%   - The fleet is fixed within a training episode. Mid-episode changes happen
+%     only in the aggressive-entry evaluation scenario (Section~\ref{sec:setup}).
+%   - Noise sigma = 0.02 only in the noise scenario (0 in training). Recruitment
+%     shocks (mean-one lognormal on regrowth, log-sd 0.2, as in Reed) only in
+%     that scenario.
+%   - Not done, so cut or move to future work: the sensitivity tests (epsilon,
+%     r, S_0, c, lambda, S_crit), the linear-benefit variant, pretrained harvesters.
+%   - Validating the simulator: the tests in tests/ (Gymnasium and SB3 env
+%     checkers, stock bounds, catch bookkeeping, depletion with no charge,
+%     recovery under a feasible charge, peak growth rK/4 at X = K/2) all pass.
+% ============================================================================
+\section{Problem Formulation}
+\label{sec:formulation}
+
+\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+
+\subsection{Why the Problem Is Sequential}
+
+Extraction today affects the resource available tomorrow.
+Allowing high immediate extraction may reduce future benefits
+or cause depletion. Interventions also reveal information about
+population responsiveness, which can inform subsequent actions.
+
+At each time step:
+\begin{enumerate}
+    \item The governor observes stock and recent history.
+    \item The governor announces an extraction charge.
+    \item Harvesters request extraction.
+    \item Actual catches are allocated and remaining stock regenerates.
+    \item The governor receives its reward and next observation.
+\end{enumerate}
+
+We will initially use eight harvesters and training segments
+of approximately 200 steps. The objective is continuing
+discounted welfare: the 200-step limit is a training cutoff,
+not the end of the resource's economic lifetime. We will
+represent this cutoff as truncation and bootstrap the value
+estimate appropriately. Depletion will not automatically
+terminate an episode, so early collapse cannot avoid future
+depletion penalties.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{episode.pdf}
+  \caption{One episode of the training mix from $S_0 = 0.3K$ (seed 10{,}300,
+    outside every evaluation range): stock (top) and charge (bottom) under four
+    controllers. With no charge, the stock collapses within a few steps. The
+    informed reference and the tuned stock rule charge heavily while the stock
+    is low, then hold it near the level where it regrows fastest. The tuned
+    constant charge over-conserves.}
+  \label{fig:episode}
+\end{figure}
+
+\subsection{State and Observations}
+
+The underlying state contains current stock and the fixed
+harvester parameters sampled for the episode.
+
+The governor observes:
+\begin{itemize}
+    \item Current stock, normalized by carrying capacity.
+    \item Aggregate extraction over the previous five steps.
+    \item Extraction charges over the previous five steps.
+\end{itemize}
+
+Individual harvester parameters are hidden, making the problem
+partially observable. For feedforward PPO, we will concatenate
+the recent observations. RecurrentPPO will instead process
+observations sequentially to test whether learned memory is
+more effective than a fixed history.
+
+With deterministic responses, aggregate behavior may be
+identifiable from relatively few observations. We will measure
+whether history actually improves performance rather than
+assume that partial observability is difficult. Noisy harvester
+responses will be evaluated as a robustness condition.
+
+\subsection{Action Space}
+
+The governor chooses an extraction charge
+\[
+    \tau_t \in [0,\tau_{\max}].
+\]
+
+The policy will output a normalized action $u_t\in[-1,1]$,
+mapped inside the environment as
+\[
+    \tau_t = \frac{\tau_{\max}}{2}(u_t+1).
+\]
+
+Charges are collected automatically. Strategic evasion is
+outside the initial scope.
+
+\subsection{Harvester Population}
+
+Our initial response model is
+\[
+    q_{i,t} = \max(0,a_i-b_i\tau_t),
+\]
+where $a_i>0$ represents baseline extraction demand and
+$b_i>0$ represents responsiveness to charges. High $a_i$
+corresponds to greater extraction demand, while low $b_i$
+corresponds to weaker responsiveness.
+
+We will sample $(a_i,b_i)$ for each harvester at the beginning
+of an episode and hold these parameters fixed within that
+episode. The training distribution will be a mixture of
+ordinary and aggressive or less responsive harvesters.
+Evaluation will vary the mixture proportions and parameter
+ranges.
+
+Parameter ranges and $\tau_{\max}$ will be selected through
+pilot experiments and documented before the final evaluation.
+We will check that the default environment permits both
+depletion under insufficient intervention and recovery under
+feasible intervention.
+
+These scripted policies model extraction aggressiveness and
+price responsiveness, not time preference or optimal strategic
+behavior. A possible extension is to separately pretrain
+harvesters with different discount factors under varying
+charges, then freeze those policies before governor training.
+
+\subsection{Transition Function}
+
+Let $S_t\in[0,K]$ denote resource stock, $K$ carrying capacity,
+and
+\[
+    Q_t = \sum_i q_{i,t}
+\]
+total requested extraction.
+
+To avoid permanent extinction from a single oversubscribed
+step, we will retain a small unharvested fraction:
+\[
+    H_t = \min\{Q_t,(1-\epsilon)S_t\},
+    \qquad \epsilon=0.05
+\]
+initially. Actual catches are allocated proportionally:
+\[
+h_{i,t} =
+\begin{cases}
+0, & Q_t=0,\\[4pt]
+\displaystyle H_t\frac{q_{i,t}}{Q_t}, & Q_t>0.
+\end{cases}
+\]
+
+The residual stock, or escapement, is
+\[
+    X_t=S_t-H_t.
+\]
+It regenerates according to
+\[
+    S_{t+1}
+    =X_t+rX_t\left(1-\frac{X_t}{K}\right),
+    \qquad 0<r\leq1.
+\]
+
+The growth term is based on standard logistic
+surplus-production modeling~\cite{clark2010bioeconomics}; the discrete
+harvest-then-growth ordering and residual-stock constraint
+are explicit choices for our simulator. The latter represents
+incomplete catchability, not an additional action available
+to the governor.
+
+Positive stock therefore does not become exactly zero in
+one step, but repeated excessive extraction can still drive
+it below a dangerous threshold. We will test sensitivity
+to $\epsilon$, growth rate, and initial stock.
+
+For a robustness experiment, we will add bounded demand noise:
+\[
+    q_{i,t}
+    =\max(0,a_i-b_i\tau_t+\eta_{i,t}),
+    \qquad
+    \eta_{i,t}\sim\mathcal{U}[-\sigma,\sigma].
+\]
+This introduces uncertainty directly into the population's
+response while preserving the stock bounds above.
+
+\subsection{Reward Function}
+
+We propose the normalized reward
+\[
+    R_t =
+    \frac{1}{N}\sum_{i=1}^{N}
+    \log\left(1+\frac{h_{i,t}}{h_0}\right)
+    -c\frac{\tau_t}{\tau_{\max}}
+    -\lambda\,
+      \mathbf{1}\{S_{t+1}<S_{\mathrm{crit}}\},
+\]
+with $h_0=K/N$ as a reference harvest scale.
+
+The concave benefit function favors broader distribution
+of a given total harvest, allowing the objective to reflect
+both resource use and unequal allocation. We will also
+evaluate a linear-benefit version to identify how this
+modeling choice affects the results.
+
+The second term is a simple intervention-cost assumption.
+The third penalizes dangerous depletion, initially defined
+by $S_{\mathrm{crit}}=0.1K$. We will use a governor discount
+factor of $\gamma_G=0.99$ and examine sensitivity to $c$,
+$\lambda$, and the depletion threshold.
+
+Charges reduce private harvester payoffs but are treated
+as transfers within the modeled society. They are not
+automatically subtracted from collective welfare; the
+specified intervention cost is separate. The benefit term
+is a social objective, not a claim that the scripted
+response policies optimize that same utility.
+
+We will report harvest, inequality, depletion, and
+intervention cost separately so that conclusions do not
+depend only on one weighted reward.
+
+\subsection{Validating the Simulator}
+\label{sec:validation}
+
+\todo{Update: these checks are now tests in tests/, and they all pass.}
+
+We will first validate the simulator and train a PPO
+governor against one fixed population. Validation will include:
+\begin{itemize}
+    \item Passing the Gymnasium/SB3 environment checks.
+    \item Checking stock bounds and consistency between
+    requested harvest, actual harvest, and remaining stock.
+    \item Confirming that the default test population can
+    deplete the resource without sufficient intervention.
+    \item Confirming that feasible intervention allows recovery.
+\end{itemize}
+
+As an analytical check on the deterministic growth component,
+the growth increment is maximized at post-harvest stock
+$X=K/2$, giving $rK/4$ new resource per step. We will verify
+this property and, where feasible, reproduce it with a
+constant-escapement controller. This is a check on the
+resource model, not proof that maximum sustainable yield
+maximizes our full welfare objective.

@@ -1,0 +1,91 @@
+% ============================================================================
+% Baselines and the informed reference      Owner: Ahad   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Starts from the survey's "Baseline Controllers" (Nov 9). Sources:
+% docs/design/baselines-and-scenarios.md, fishery/controllers.py,
+% pilots/results/baselines.json. To update:
+%   - Stock rule, a "hockey stick": tau_top when S <= S_lo, 0 when S >= S_hi,
+%     linear in between. Tuned: S_lo = 0.2K, S_hi = 0.7K, tau_top = 3.
+%   - Constant charge tuned to tau = 1.45. No charge has nothing to tune.
+%   - Adaptive feedback as in the survey, plus a tuned first charge tau_init:
+%     the survey doesn't say what it is, and at tau = 0 one unregulated step
+%     nearly empties a low stock. Tuned: k = 8, X* = 0.5K, tau_init = 0.75. It
+%     reads X_t as the previous observation's stock minus the latest catch.
+%   - Tuning: exhaustive grid search, 496 trials, on 200 validation episodes of
+%     the training mix (seeds 10,100-10,299); the best mean discounted return
+%     wins. In-distribution only, like the governors, so every shift is
+%     zero-shot for every controller.
+%   - Informed reference: X* = K/2, untuned. Frozen variant: keeps the fleet it
+%     saw at the start of the episode, so it shows what ignoring a change costs.
+%   - Fleet-blind rule: the same escapement rule assuming the training mix's
+%     average fleet; reads only the stock. The pilots use it (Sec. params).
+%   - The DP reference wasn't built: cut it or move it to future work.
+% ============================================================================
+\section{Baselines and the Informed Reference}
+\label{sec:baselines}
+
+\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+
+We will use the following baselines:
+\begin{enumerate}
+    \item \textbf{No intervention:} $\tau_t=0$.
+    \item \textbf{Constant charge:} a charge selected on
+    validation episodes.
+    \item \textbf{Stock-dependent rule:} a tuned controller
+    that increases charges as stock declines.
+    \item \textbf{Adaptive feedback rule:} a controller that
+    adjusts its previous charge using observed escapement:
+    \[
+        \tau_{t+1}
+        =\operatorname{clip}\left(
+        \tau_t+k\frac{X^*-X_t}{K},
+        0,\tau_{\max}\right).
+    \]
+    The gain $k$ and target $X^*$ will be tuned on validation
+    episodes. The controller will infer $X_t$ from stock
+    history and observed aggregate harvest.
+\end{enumerate}
+
+These controllers receive the same permitted information
+and face the same charge limits as the learned governor.
+The adaptive rule tests whether RL adds value beyond a
+simple controller that already responds to population behavior.
+
+We will additionally include an \textbf{informed escapement
+reference} that knows the population parameters. For a target
+$X^*$, it chooses the feasible charge that brings actual
+harvest closest to
+\[
+    H_t^{\mathrm{target}}=\max(0,S_t-X^*).
+\]
+We will initially use $X^*=K/2$ and also consider tuning
+the target for our welfare objective.
+
+Constant-escapement policies have classical optimality
+results under specific harvesting assumptions~\cite{reed1979escapement}.
+Our concave welfare, intervention cost, penalties, and
+bounded price control differ from those assumptions.
+Therefore, this informed controller is a reference,
+not a guaranteed optimum or upper bound.
+
+If computationally feasible, we will obtain a stronger
+population-informed reference through dynamic programming
+on discretized stock and charge spaces using the same reward.
+Its accuracy will depend on discretization.
+
+We will report return differences against these references
+rather than percentages when reference returns are near
+zero or negative. Population settings where recovery is
+infeasible under the allowed controls will be flagged and
+reported separately, rather than silently discarded.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Baseline tuning by exhaustive grid search on 200 validation episodes
+    of the training mix (seeds 10{,}100--10{,}299; 496 trials in all;
+    \texttt{pilots/results/baselines.json}). Returns are means $\pm$ the
+    standard error over episodes. The informed reference and the fleet-blind
+    rule are references, not baselines, and are not tuned.}
+  \label{tab:baselines}
+  \fitwidth{\input{tables/baselines}}
+\end{table}

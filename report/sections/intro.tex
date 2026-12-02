@@ -1,0 +1,66 @@
+% ============================================================================
+% Introduction and motivation               Owner: Ahad   Draft due: Wed Dec 2
+% --------------------------------------------------------------------------
+% Starts from the survey's "Proposed Starting Point" and "What We Plan to Do"
+% (lit_survey.tex, Nov 9; our own text). To do:
+%   - Rewrite the plan as what we did.
+%   - Motivation: a shared resource, self-interested users, and a regulator who
+%     can't see each user's demand; fleets change in real fisheries (cite a
+%     checked source on fleet entry or "effort creep"; Claude finds one Wed).
+%   - Keep the research question (it is still ours) and answer it in one
+%     paragraph with the main claim (see the top of sections/results.tex).
+%   - Contributions: the simulator, the tuned baselines and the informed
+%     reference, the controlled zero-shot evaluation, and the finding.
+%   - End with a one-line roadmap of the sections.
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+
+We propose a practice-based project applying reinforcement
+learning to governance of a shared renewable resource. We will
+implement a custom fisheries simulation in Python using Gymnasium
+and train a governor with the Stable-Baselines3 implementation
+of Proximal Policy Optimization
+(PPO)~\cite{gymnasium_docs,raffin2021sb3,schulman2017ppo}. We will compare a feedforward
+PPO policy using a fixed observation history with RecurrentPPO
+from SB3-Contrib~\cite{sb3contrib_recurrentppo}.
+
+Our implementation will include resource dynamics, harvester
+response functions, population sampling, governance rewards,
+baseline controllers, and evaluation experiments. We will
+attribute reused code and clearly distinguish our contributions.
+
+No external dataset is required. Access to shared computing
+resources would help with repeated training runs, although
+we will first benchmark a small configuration locally.
+
+Our central research question is:
+\begin{quote}
+\textbf{Can a learned governor sustain collective welfare across
+heterogeneous populations of self-interested agents, including
+populations different from those encountered during training?}
+\end{quote}
+
+We will study this question in a simulated fishery. Harvesters
+extract from a shared renewable resource, while a governor sets
+a per-unit extraction charge. The harvesters have different
+extraction demands and responsiveness to charges. The governor
+seeks sustained collective benefit while avoiding dangerous
+resource depletion.
+
+The governor observes resource availability and recent aggregate
+extraction, but not individual harvester parameters. It must
+therefore learn to intervene using observed population responses.
+
+This provides a controlled setting for studying governance of
+autonomous agents competing for shared resources. Our conclusions
+will concern the simulated populations rather than establish
+real-world deployment guarantees.
+
+We will fix the intervention mechanism and learn how to use it.
+Initially, only the governor learns; harvester response policies
+remain fixed during governor training. This isolates one core
+learning problem while retaining a population of heterogeneous
+resource users.
