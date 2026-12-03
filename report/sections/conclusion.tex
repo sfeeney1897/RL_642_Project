@@ -1,10 +1,23 @@
 % ============================================================================
-% Conclusion                                Owner: both   Draft: Wed Dec 2 evening
+% Conclusion                    Owner: both   Status: drafted Dec 2, Sean edits
 % --------------------------------------------------------------------------
-% One paragraph: the question, the answer (the main claim, at the top of
-% sections/results.tex), the main caveat, and the most promising next step.
+% Drafted by Claude Code on 2026-12-02 at Ahad's request. Numbers:
+% tables/results_main.tex and results_diffs.tex.
 % ============================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-\todo{Write together.}
+We asked whether a learned governor can sustain collective welfare across
+heterogeneous populations of self-interested agents, including populations
+unlike those it trained on. In our simulated fishery, the answer is a qualified
+yes. Acting only through a charge, and without seeing any harvester's demand,
+both governors matched a carefully tuned stock-dependent rule on the kind of
+fleet they trained on. With learned memory, the governor also held up on fleets far
+more aggressive than its training mix. With all-aggressive fleets, it returned
+6.81, while the feedforward governor returned 1.06 and depended on its training
+seed. The main caveat is that the simple rule held up too. It returned 6.41
+there, and with five training seeds the recurrent governor's lead of 0.41 is not
+statistically clear. Its training was also unstable enough that we had to select
+its checkpoints. The most promising next step is to train on a broader mix of
+fleets with a more stable recurrent learner, which would show whether memory can
+do more than match a good rule.

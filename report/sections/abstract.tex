@@ -1,9 +1,27 @@
 % ============================================================================
-% Abstract                                  Owner: both   Draft: Wed Dec 2 evening
+% Abstract                      Owner: both   Status: drafted Dec 2, Sean edits
 % --------------------------------------------------------------------------
-% About 150-200 words: the problem, what we built, how we tested it, and the
-% main claim with its key numbers (both at the top of sections/results.tex).
+% Drafted by Claude Code on 2026-12-02 at Ahad's request. Numbers:
+% tables/results_main.tex, results_depletion.tex and results_diffs.tex, and
+% experiments/results/main_runs_*.json for the training times (20,436 s against
+% 1,363 s per seed). Keep it under about 200 words.
 % ============================================================================
 \begin{abstract}
-\todo{Write the abstract together (Wed evening).}
+Shared renewable resources invite overuse. A regulator can correct the
+incentive with a charge on each unit taken, but the right charge depends on how
+the users respond to it, and those responses are usually hidden. We ask whether
+a reinforcement-learning governor can set such a charge for a population of
+self-interested agents, including populations unlike those it trained on. In a
+simulated fishery that we built, eight scripted harvesters with hidden,
+heterogeneous demands share a regrowing stock. We trained two governors that
+see only the stock and the recent catches and charges: PPO with a five-step
+history, and RecurrentPPO, which learns its own memory. We then tested the
+frozen policies in nine scenarios against four baselines and a reference that
+knows every harvester. On the training mix, both governors matched a tuned
+stock-dependent rule (returns of 8.74 and 8.76, against 8.70). With
+all-aggressive fleets, the recurrent governor returned 6.81 and depleted the
+stock in 0.6\% of episodes, while PPO returned 1.06 and depleted it in 17.4\%.
+Learned memory is what made learning generalize. But with five training seeds,
+the recurrent governor's lead over the tuned rule (6.41) was not statistically
+clear, and its training was unstable and took 15 times as long as PPO's.
 \end{abstract}
