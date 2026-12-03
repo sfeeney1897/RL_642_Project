@@ -32,7 +32,8 @@ Training uses the CPU: SB3 recommends it for MLP policies.
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-24 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added checkpoint_freq to the saved config, and Claude
-Code added settings_that_differ, from the check that Codex wrote for experiments.main_runs.
+Code added settings_that_differ and check_saved_record, from checks that Codex wrote for
+experiments.main_runs and tuning.tune.
 The make_vec_env / CheckpointCallback / tensorboard_log usage follows the
 Stable-Baselines3 documentation (https://stable-baselines3.readthedocs.io).
 """
@@ -45,6 +46,7 @@ import json
 import platform
 import subprocess
 import time
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -272,6 +274,33 @@ def settings_that_differ(
         wanted["checkpoint_freq"] = checkpoint_freq
     saved, wanted = (json.loads(json.dumps(settings)) for settings in (saved, wanted))  # tuples to lists
     return [name for name, value in wanted.items() if saved.get(name) != value]
+
+
+def check_saved_record(
+    path: Path, settings: dict[str, Any], runs: Iterable[Any], saved_runs: Callable[[dict[str, Any]], Iterable[Any]],
+    what: str = "runs",
+) -> None:
+    """Stop if a command with these settings and runs would replace the record saved at path with
+    one that has other settings, or that leaves out some of its runs. Repeating a command, or adding
+    runs to it, is fine. Tuning, the main runs and the choice of checkpoints call this before they
+    start, because their records take hours to make and the runs behind them aren't in the repository.
+    """
+    if not path.is_file():
+        return
+    saved = json.loads(path.read_text())
+    needed = set(saved_runs(saved))
+    if not needed:
+        return  # every run of a first attempt failed, so there's nothing to lose
+    settings = json.loads(json.dumps(settings))  # tuples to lists
+    different = [f"{name} {saved.get(name)}, not {value}" for name, value in settings.items()
+                 if saved.get(name) != value]
+    if different:
+        raise ValueError(f"This would replace {path}, which was made with {'; '.join(different)}. "
+                         "Use a separate --results-dir.")
+    left_out = needed - set(runs)
+    if left_out:
+        raise ValueError(f"This would replace {path} with a record that leaves out {len(left_out)} of its "
+                         f"{len(needed)} {what}. Use a separate --results-dir.")
 
 
 def load_run(run_dir: Path | str, checkpoint: str | None = None):

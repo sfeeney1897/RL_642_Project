@@ -41,14 +41,14 @@ Training runs go to runs/tuning/<algo>/<trial>_seed<S>/ (git-ignored). A finishe
 keeps its eval.json, so rerunning the command skips it and only trains what's missing. If a
 finished run was made with other settings, the command stops before it trains anything. The
 results are written only once all of them are ready, and --select-only with some runs missing
-doesn't replace a choice that's already saved. A smaller set of trials or training seeds also
-needs its own --results-dir.
+doesn't replace a choice that's already saved. Nor does a search with other settings, or with
+fewer trials or training seeds: it stops before any training, and needs its own --results-dir.
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex found that a score could be reused under other settings and
 that a failed choice could leave half-written results. Claude Code added the check on finished
-runs, and Codex protected the results, including when a rerun deliberately requests fewer
-trials or training seeds.
+runs, and Codex protected the results, also from a search with fewer trials or training seeds.
+Claude Code moved that check to training/train.py and extended it to other settings.
 """
 
 from __future__ import annotations
@@ -72,7 +72,8 @@ from evaluation import run_episode
 from evaluation.metrics import GAMMA, discounted_return
 from training.parallel import run_jobs
 from training.train import (
-    REPO_ROOT, _git_commit, load_run, make_env_for_run, read_run_config, settings_that_differ, train,
+    REPO_ROOT, _git_commit, check_saved_record, load_run, make_env_for_run, read_run_config, settings_that_differ,
+    train,
 )
 
 TRAIN_SEEDS = {"ppo": (1000, 1001), "recurrent_ppo": (1000,)}
@@ -370,6 +371,14 @@ def write_results(
 # --- driver ----------------------------------------------------------------------------------
 
 
+def _runs_behind(choice: dict[str, Any]) -> set[tuple[str, int]]:
+    """The (trial, training seed) pairs that a saved <algo>_chosen.json was chosen from."""
+    seeds = choice.get("completed_seeds_by_trial")
+    if seeds is None:  # our own searches, from before 2026-12-02: every trial had the same seeds
+        seeds = {row["trial"]: choice["train_seeds"] for row in choice["ranking"]}
+    return {(trial, seed) for trial, trial_seeds in seeds.items() for seed in trial_seeds}
+
+
 def tune(
     algo: str,
     timesteps: int | None = None,
@@ -409,18 +418,17 @@ def tune(
                 checkpoint_freq=checkpoint_freq,
             ))
 
+    settings = {
+        "timesteps": int(timesteps),
+        "val_seeds": f"{min(val_seeds)}-{max(val_seeds)} ({len(val_seeds)} episodes, deterministic)",
+        "curve_episodes": curve_episodes,
+        "checkpoint_freq": checkpoint_freq,
+        "base_hparams": base,
+    }
     chosen_path = Path(results_dir) / f"{algo}_chosen.json"
-    if chosen_path.is_file():
-        previous = json.loads(chosen_path.read_text())
-        saved_seeds = previous.get("completed_seeds_by_trial")
-        if saved_seeds is None:  # The original full searches logged a shared seed list for all trials.
-            saved_seeds = {row["trial"]: previous["train_seeds"] for row in previous["ranking"]}
-        requested_runs = {(job["trial"], job["seed"]) for job in jobs}
-        if any((trial, seed) not in requested_runs for trial, seeds in saved_seeds.items() for seed in seeds):
-            raise ValueError(f"This search omits a saved trial or training seed in {chosen_path}. "
-                             "Use a separate --results-dir for a subset.")
-
-    finished = [saved_result(**job) for job in jobs]  # stops here, before any training, if one has other settings
+    # Both checks stop the command before any training: one reads the finished runs, the other the saved choice.
+    finished = [saved_result(**job) for job in jobs]
+    check_saved_record(chosen_path, settings, [(job["trial"], job["seed"]) for job in jobs], _runs_behind)
     if select_only:
         results = [r for r in finished if r is not None]
         if results and len(results) < len(jobs) and chosen_path.is_file():
@@ -453,12 +461,8 @@ def tune(
         "created": datetime.now().isoformat(timespec="seconds"),
         "command": command,
         "git": _git_commit(),
-        "timesteps": int(timesteps),
         "train_seeds": [int(s) for s in train_seeds],
-        "val_seeds": f"{min(val_seeds)}-{max(val_seeds)} ({len(val_seeds)} episodes, deterministic)",
-        "curve_episodes": curve_episodes,
-        "checkpoint_freq": checkpoint_freq,
-        "base_hparams": base,
+        **settings,
     }
     return write_results(algo, trials, results, Path(results_dir), meta)
 

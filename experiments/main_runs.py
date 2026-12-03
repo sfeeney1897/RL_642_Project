@@ -13,11 +13,13 @@ unfinished run directory is set aside, not deleted).
 The manifest experiments/results/main_runs_<algo>.json records the command, its git state, the
 budget, seeds, hyperparameters (and the file they came from), and each run's directory,
 wall-clock time and own git state, for the report and for the evaluation script. The two git
-states differ when the command reuses a run that older code trained.
+states differ when the command reuses a run that older code trained. If the saved manifest has
+another budget, other hyperparameters, or seeds that the command leaves out, the command stops
+before it trains anything: give it its own --results-dir.
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the check on finished runs, and Claude Code moved
-part of it to training/train.py and added each run's git state.
+part of it to training/train.py and added each run's git state and the check on the manifest.
 """
 
 from __future__ import annotations
@@ -30,7 +32,9 @@ from pathlib import Path
 from typing import Any
 
 from training.parallel import run_jobs
-from training.train import REPO_ROOT, _git_commit, read_run_config, settings_that_differ, train
+from training.train import (
+    REPO_ROOT, _git_commit, check_saved_record, read_run_config, settings_that_differ, train,
+)
 
 MAIN_SEEDS = (0, 1, 2, 3, 4)
 MAIN_TIMESTEPS = 1_000_000
@@ -78,6 +82,9 @@ def main_runs(
     seeds = [int(s) for s in seeds]
     jobs = [dict(algo=algo, seed=s, timesteps=int(timesteps), hparams=hparams, out_root=str(out_root),
                  checkpoint_freq=checkpoint_freq) for s in seeds]
+    path = Path(results_dir) / f"main_runs_{algo}.json"
+    check_saved_record(path, {"timesteps": int(timesteps), "hparams": hparams}, seeds,
+                       lambda saved: [run["seed"] for run in saved["runs"]])
     started = datetime.now().isoformat(timespec="seconds")
     git = _git_commit()  # this command's code, read before training starts
 
@@ -102,8 +109,7 @@ def main_runs(
         "runs": [r for r in results if not isinstance(r, Exception)],
         "failed_seeds": failed,
     }
-    Path(results_dir).mkdir(parents=True, exist_ok=True)
-    path = Path(results_dir) / f"main_runs_{algo}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     if failed:
         if not path.exists():
             path.write_text(json.dumps(manifest, indent=2))

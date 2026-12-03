@@ -13,9 +13,9 @@
 %   own commits are 02e3a26 (requests, catch_and_allocate, regrowth,
 %   reward_terms), 2eec5ff (sample_population), 3b53a15 (_init_history, step),
 %   3b3d3d1 (the fleet-change schedule) and 0ad02a1 (the informed reference's
-%   methods). Codex's commits are 31e445b to 1d376a2 (PR #7) and 57f79d4 to
-%   ac222ff (PR #9). The README's "AI assistance" section says the same things,
-%   so change both together.
+%   methods). Codex's commits are 31e445b to 1d376a2 (PR #7), 57f79d4 to
+%   ac222ff (PR #9) and 550ad54 to 63c50ae (PR #10). The README's "AI
+%   assistance" section says the same things, so change both together.
 % ============================================================================
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
@@ -48,17 +48,16 @@ also drafted our design notes, the README and the video's script, built the
 video's slides, and helped edit the rest of the text.
 
 \paragraph{Review.} On December~2, at Ahad's request, Codex reviewed the code, the
-report, the video's script and the slides in three rounds. It changed how our
+report, the video's script and the slides in four rounds. It changed how our
 statistics compare a governor's selected and final policies, which share a
 training seed. It found that our training, tuning and evaluation scripts could
-reuse or replace results made with other settings, and that the simulator accepted
-some invalid inputs, and it fixed most of this itself, with tests. It also found
+reuse results made with other settings, or replace saved results with ones from
+other settings or fewer runs. It also found that the simulator accepted some
+invalid inputs. It fixed most of this itself, with tests. For the report, it found
 one of our sources~\cite{ward1994entry}, a table that cut off half steps, and
 statements that were wrong or too strong. Claude Code checked every point and every
 change against the simulator, the code and our result files, and corrected what was
-still wrong. After the merge, Codex found that rerunning a smaller set of tuning
-trials or seeds could overwrite a full search. It fixed this and added regression
-tests.
+still wrong.
 
 We reviewed and tested all of it and can explain any part of it, and every
 number in this report comes from runs that we performed.
