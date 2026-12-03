@@ -56,7 +56,9 @@ some invalid inputs, and it fixed most of this itself, with tests. It also found
 one of our sources~\cite{ward1994entry}, a table that cut off half steps, and
 statements that were wrong or too strong. Claude Code checked every point and every
 change against the simulator, the code and our result files, and corrected what was
-still wrong.
+still wrong. After the merge, Codex found that rerunning a smaller set of tuning
+trials or seeds could overwrite a full search. It fixed this and added regression
+tests.
 
 We reviewed and tested all of it and can explain any part of it, and every
 number in this report comes from runs that we performed.
