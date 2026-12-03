@@ -14,7 +14,7 @@ We trained two governors: PPO with a five-step history, and RecurrentPPO, which 
 
 Returns are discounted (γ = 0.99), and higher is better. With no charge at all, the stock collapses and the return is about −84. The learned governors are each training seed's best checkpoint on separate validation episodes. That choice matters: RecurrentPPO's final policies deplete the stock in 54.2% of the all-aggressive episodes.
 
-The report, in `report/`, has the method, all the results, and how every parameter was chosen.
+The report, in `report/`, has the method, all the results, and how every parameter was chosen. The five-minute video summary is at https://youtu.be/UGIPJYOC1Xg.
 
 ## Setup
 

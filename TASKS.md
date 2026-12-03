@@ -87,8 +87,8 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 
 **Deliverables**
 
-- [ ] **Thu Dec 3** · **Video, Part 2.** Record your voice for slides 7 to 11, with the lines in `video/script.md`. Aim for about 1:50.
-- [ ] **Fri Dec 4** · **Finished video.** Join both parts into one mp4 of 5 minutes or less, upload it to YouTube as unlisted, and send Ahad the link. `video/script.md` says how, and which sentences can go from Part 1.
+- [x] **Thu Dec 3** · **Video, Part 2.** Record your voice for slides 7 to 11, with the lines in `video/script.md`. Aim for about 1:50. Done Dec 3 (1:42 before trimming).
+- [x] **Fri Dec 4** · **Finished video.** Join both parts into one mp4 of 5 minutes or less, upload it to YouTube as unlisted, and send Ahad the link. `video/script.md` says how, and which sentences can go from Part 1. Done Dec 3: Claude Code joined the parts with FFmpeg (4:47), and Sean uploaded it as unlisted: https://youtu.be/UGIPJYOC1Xg. The link is at the top of `report/main.tex` and in the README.
 - ~~**Thu Dec 3** · **Final PDF.**~~ Moved to Ahad on Tue Dec 1.
 
 ## Together
