@@ -149,7 +149,14 @@ For the 400-step evaluation in the report's appendix, add `--max-steps 400` to t
 
 The trained policies (`runs/`) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` and `evaluate` need `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics.
 
-To try other settings, give your runs their own folders: `--out-root` and `--results-dir` for `tune` and `main_runs`, then the same two folders as `--runs-root` and `--results-dir` for `select_checkpoints` and `evaluate`. To evaluate our own governors in another way, give only `evaluate` its own `--results-dir`, with `--checkpoints-dir experiments/results` to keep our choice of checkpoints. These four commands stop before they would replace our results with ones made with other settings or from fewer runs. The pilot commands don't check this, so give them another `--out`.
+To try other settings, give your runs their own folders, so that they don't replace our results:
+
+- **`tune` and `main_runs`:** `--out-root` for the runs and `--results-dir` for the results.
+- **`select_checkpoints` and `evaluate`:** the same two folders, as `--runs-root` and `--results-dir`. To evaluate the governors in `runs/main/` on other episodes or scenarios, give `evaluate` only its own `--results-dir`, with `--checkpoints-dir experiments/results`.
+- **`stats` and `figures`:** the same `--results-dir`. `figures` always writes to `report/`, so run it again without options to get our figures back.
+- **The pilot commands:** `--out`.
+
+The first four commands stop before they replace our results with ones that have other settings or fewer runs. The others don't check.
 
 Some cells in `stats_h200.csv` and `stats_h400.csv` are blank: the seed and total standard errors, and the intervals, of a governor's selected policy minus its final one. We corrected how these are computed after our last full run, and they need the per-episode results. `experiments.stats` fills them in. No table or figure in the report uses them.
 
