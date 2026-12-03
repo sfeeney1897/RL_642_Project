@@ -38,15 +38,15 @@ This track is the critical path: the real experiments can't start until the simu
 
 **Report sections** (draft by Wed Dec 2). The report is `report/main.tex`, with one file per section in `report/sections/` (set up Tue Dec 1). The top of each file says what goes in it, and the survey's text is already in the sections it covered.
 
-- [x] Introduction and motivation (`intro.tex`). Claude Code drafted it on Dec 1; the fleet-entry citation comes Wed.
-- [ ] Related work, trimmed from the literature survey (`related_work.tex`). Dec 1: the sentences about our project are up to date; Claude trims it Wed.
+- [x] Introduction and motivation (`intro.tex`). Claude Code drafted it on Dec 1, and added the sources on changing fleets on Dec 2.
+- [x] Related work, condensed from the literature survey (`related_work.tex`). Claude Code did it on Dec 2. It runs about two and a half pages, and it ties our method to the course readings (Sutton and Barto, TRPO, PPO, SAC).
 - [x] Problem formulation, updated with the final parameter values (`formulation.tex`). Claude Code drafted it on Dec 1 at Ahad's request, and Ahad reviews it.
 - [x] Baselines and the informed reference (`baselines.tex`). Claude Code drafted it on Dec 1.
 - [x] How the environment and baseline parameters were chosen (`params_env.tex`). Claude Code drafted it on Dec 1.
 
 **Deliverables**
 
-- [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result. Claude Code drafts it.
+- [x] **Wed Dec 2** · **README.** Setup, tests, a three-minute quick start (`python quickstart.py`), and how to reproduce each result, with run times. Claude Code wrote it. It ran the setup, the tests, the quick start, and every pilot and figure command in a plain copy of the repository, as a grader with the zip would, and the pilot results came out the same. It did not rerun the governors' tuning, training or evaluation, which take hours.
 - [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` over `video/slides.pdf` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
 - [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1, since Sean now edits the video). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
 
@@ -95,7 +95,7 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 - [x] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format. Status on Nov 22: Ahad decided that the governor sees H (not Q), that a population's composition is a random draw, and that the history starts as zeros at reset. The interface is written up in `docs/design/fishery-env.md`, and Sean's OK on all of it is pending in the Handoff 1 PR. The pilot ranges come with the pilot runs. Done: PR #1 (Handoff 1) froze the interface on Nov 22, Sean built his whole track on it, and the pilot sweep set the ranges on Nov 25.
 - [ ] **Ongoing** · **Code review.** Each of you reviews the other's code before it lands on `main`.
 - [x] **Tue Dec 1** (moved from Mon Nov 30) · **Results review.** The report's main claim: both learned governors match the tuned stock rule in-distribution; under zero-shot shifts to more aggressive fleets, memory is what makes learning generalize (RecurrentPPO − PPO at 100% aggressive: +5.75, 95% CI [+0.97, +12.82]); and neither clearly beats the stock rule once seed variation counts (+0.41 [−0.10, +0.77]). The top of `report/sections/results.tex` has the numbers.
-- [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of strengths and weaknesses, and the conclusion. Claude Code drafts them, and Sean edits them.
+- [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of merits and deficiencies, and the conclusion. Claude Code drafted them on Dec 2. Left: Sean edits them.
 - [ ] **Thu Dec 3** · **Proofreading.** Proofread each other's sections. The video has no joint intro any more: we record separately, Ahad opens it and Sean closes it.
 - [ ] **Fri Dec 4** · **Submit by 11:59pm.** One of you uploads the report to Canvas. Each of you uploads your own contribution statement.
 

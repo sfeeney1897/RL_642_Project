@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two-person RL course project (assignment spec: `course_context.txt`). Practice-type project: train a **governor** that sets a per-unit extraction charge on a simulated fishery shared by heterogeneous, self-interested harvesters, then test whether it generalizes zero-shot to harvester populations unseen in training.
 
+`README.md` is the run guide that graders use: the setup, `python quickstart.py` (a three-minute demo, tested in `tests/test_quickstart.py`), every reproduction command with its run time, and the AI-assistance section. Update it when a command changes.
+
 The simulator lives in `fishery/`, a Gymnasium env scaffolded on 2026-11-21 (design: `docs/design/fishery-env.md`), with its tests in `tests/`. Add run/test commands to this file as code lands. Final deliverables are due **Fri Dec 4, 2026, 11:59pm** Central (12:59am Sat on an Eastern clock), with no late days: source code with a README run guide, a conference-style report PDF, and a 5-minute unlisted video.
 
 - `report/lit_survey.tex` — **design source of truth** (proposal + literature survey, dated Nov 9). Its Problem Formulation, Baselines, and Experiments sections are the implementation spec. If code must deviate, flag it: the final report has to describe what was actually built.
@@ -108,7 +110,7 @@ All act only through the charge; every non-informed controller gets exactly the 
 - Metrics: discounted return (longer rollouts to catch delayed depletion); depletion rate (episodes with any `S < S_crit`); cumulative intervention cost; recovery time (first step with `S ≥ K/2` held for 10 consecutive steps — report non-recoveries, don't drop them); Gini of cumulative harvest alongside total harvest (zero-harvest episodes reported separately).
 - Compare to references with return *differences*, not percentages, when reference returns are near zero or negative. Flag population settings where recovery is infeasible; don't discard them.
 - The stretch goal, an unannounced mid-episode population change, is an evaluation scenario: **aggressive entry**. At step 100, each harvester leaves with probability 0.5, and every newcomer is aggressive. Training has no changes. From Nov 22 to 25, training had random turnover. The pilots showed it changed nothing for controllers that read the stock: ignoring a change cost 0.03, against 0.93 for aggressive entry. The report can tell this as a finding.
-- The report should find, check and cite a source on fleet entry or "effort creep" in real fisheries, to motivate the aggressive-entry scenario.
+- The sources that motivate the fleet shifts and the aggressive-entry scenario are `palomares2019creep` ("effort creep") and `berkes2006roving` (new harvesting that outpaces regulators). The introduction and the related work cite them, and the top of `related_work.tex` says how each was checked.
 
 ## Course rules that affect the code
 
@@ -126,5 +128,5 @@ All act only through the charge; every non-informed controller gets exactly the 
 
 ## Repository quirks
 
-- `README.md` is UTF-16LE with CRLF line endings, so grep and exact-string edits fail on it; rewrite it as UTF-8 before editing. All other text files are UTF-8/ASCII with LF.
+- Text files are UTF-8/ASCII with LF line endings, except `pilots/results/criteria.csv` and `sweep.csv`: Python's `csv` module writes CRLF.
 - `.gitignore` covers `.venv/`, Python caches, LaTeX intermediates, and `.claude/settings.local.json`. Add training-output directories (TensorBoard logs, SB3 model `.zip`s) to it when the code creates them.
