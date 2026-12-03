@@ -23,8 +23,9 @@ Outputs, in experiments/results/:
     checkpoints_<algo>.csv    one row per (seed, policy): steps, mean return, SE, depletion
     checkpoints_<algo>.json   the rule, the seeds, and each seed's pick next to its final policy
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
-OpenAI Codex made equal-score, equal-step ties choose the final model during the December 2 audit.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex made the final policy win a tie with a checkpoint from the
+same step.
 """
 
 from __future__ import annotations
@@ -70,7 +71,8 @@ def score_policy(run_dir: str, name: str, steps: int, val_seeds: list[int]) -> d
 
 
 def pick(rows: pd.DataFrame) -> pd.Series:
-    """The best row by mean return; ties go to the later policy."""
+    """The best row by mean return. Ties go to the later policy, and the final policy counts as
+    later than a checkpoint from the same step."""
     ranked = rows.assign(is_final=rows["policy"].eq(FINAL))
     best = ranked.sort_values(["return_mean", "steps", "is_final"], ascending=False).iloc[0]
     return best[rows.columns]

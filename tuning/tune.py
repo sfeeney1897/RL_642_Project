@@ -39,13 +39,14 @@ Outputs, in tuning/results/:
 
 Training runs go to runs/tuning/<algo>/<trial>_seed<S>/ (git-ignored). A finished run
 keeps its eval.json, so rerunning the command skips it and only trains what's missing. If a
-finished run was made with other settings, the command stops before it trains anything.
+finished run was made with other settings, the command stops before it trains anything. The
+results are written only once all of them are ready, and --select-only with some runs missing
+doesn't replace a choice that's already saved.
 
-OpenAI Codex revised cache scoring and result publication during the December 2 audit.
-
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. It added the
-check on finished runs on 2026-12-02, at Ahad's, after OpenAI Codex found that a score could be
-reused under other settings.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex found that a score could be reused under other settings and
+that a failed choice could leave half-written results. Claude Code added the check on finished
+runs, and Codex protected the results.
 """
 
 from __future__ import annotations
@@ -164,17 +165,14 @@ def _checkpoint_steps(path: Path) -> int:
     return int(path.stem.split("_")[1])  # model_<N>_steps
 
 
-def checkpoint_curve(run_dir: Path, curve_seeds: list[int], final_returns: list[float], env_steps: int) -> list[dict]:
-    """Score saved checkpoints on the validation prefix used for the learning curve."""
-    env = make_env_for_run(run_dir)
-    curve = []
-    for ckpt in sorted((run_dir / "checkpoints").glob("model_*_steps.zip"), key=_checkpoint_steps):
-        rets, _ = _returns(env, load_run(run_dir, checkpoint=ckpt.stem), curve_seeds)
-        curve.append({"steps": _checkpoint_steps(ckpt), "return_mean": float(np.mean(rets)),
-                      "return_se": float(np.std(rets, ddof=1) / np.sqrt(len(rets))) if len(rets) > 1 else 0.0})
-    curve.append({"steps": env_steps, "final": True,
-                  "return_mean": float(np.mean(final_returns[:len(curve_seeds)]))})
-    return curve
+def _has_curve_on(result: dict[str, Any], curve_seeds: list[int]) -> bool:
+    """Whether a finished run's learning curve uses these episodes. eval.json lists them since
+    2026-12-02. Before that, the curve's last point shows them: it's the final policy's mean
+    return over the curve's episodes, which are the first of the validation episodes."""
+    if "curve_seeds" in result:
+        return result["curve_seeds"] == curve_seeds
+    over_these = np.mean(result["returns"][:len(curve_seeds)])
+    return bool(np.isclose(result["curve"][-1]["return_mean"], over_these, rtol=0, atol=1e-9))
 
 
 def saved_result(
@@ -198,17 +196,12 @@ def saved_result(
     different = settings_that_differ(run_dir, algo, seed, timesteps, hparams, checkpoint_freq, torch_threads)
     if result["val_seeds"] != val_seeds:
         different.append("validation episodes")
-    if "curve_seeds" in result and result["curve_seeds"] != curve_seeds:
+    elif not _has_curve_on(result, curve_seeds):
         different.append("curve episodes")
     if different:
         raise ValueError(f"{run_dir} differs in {', '.join(different)}. "
                          "Use a separate --out-root and --results-dir for different settings.")
-    if "curve_seeds" not in result:
-        # Older caches omitted their curve episode IDs. Rescore the saved weights
-        # on the requested prefix while retaining the original final validation returns.
-        result["curve"] = checkpoint_curve(run_dir, curve_seeds, result["returns"], result["env_steps"])
-        result["curve_seeds"] = list(curve_seeds)
-    return {"git": read_run_config(run_dir)["git"], **result}
+    return {"git": read_run_config(run_dir)["git"], **result}  # eval.json has it since 2026-12-02
 
 
 def run_trial_seed(
@@ -239,8 +232,14 @@ def run_trial_seed(
     timing = json.loads((run_dir / "timing.json").read_text())
     env = make_env_for_run(run_dir)
 
+    curve = []
+    for ckpt in sorted((run_dir / "checkpoints").glob("model_*_steps.zip"), key=_checkpoint_steps):
+        rets, _ = _returns(env, load_run(run_dir, checkpoint=ckpt.stem), curve_seeds)
+        curve.append({"steps": _checkpoint_steps(ckpt), "return_mean": float(np.mean(rets)),
+                      "return_se": float(np.std(rets, ddof=1) / np.sqrt(len(rets))) if len(rets) > 1 else 0.0})
     final_returns, final_depleted = _returns(env, load_run(run_dir), val_seeds)
-    curve = checkpoint_curve(run_dir, curve_seeds, final_returns, timing["env_steps"])
+    curve.append({"steps": timing["env_steps"], "final": True,
+                  "return_mean": float(np.mean(final_returns[: len(curve_seeds)]))})
 
     result = {
         "algo": algo, "trial": trial, "seed": seed, "hparams": hparams, "timesteps": timesteps,
@@ -353,7 +352,7 @@ def write_results(
         "reason": reason,
     }
     results_dir.mkdir(parents=True, exist_ok=True)
-    # Complete validation and serialization before replacing any published file.
+    # Write everything next to the saved results first, so an error can't leave them half replaced.
     with TemporaryDirectory(dir=results_dir) as temp:
         stage = Path(temp)
         pd.DataFrame(trial_rows).to_csv(stage / f"{algo}_trials.csv", index=False)
@@ -391,7 +390,7 @@ def tune(
     """
     timesteps = DEFAULT_TIMESTEPS[algo] if timesteps is None else timesteps
     if timesteps < 1 or curve_episodes < 1 or not len(val_seeds):
-        raise ValueError("timesteps, curve_episodes and validation episode count must be positive")
+        raise ValueError("timesteps, curve_episodes and the number of validation episodes must be at least 1")
     train_seeds = TRAIN_SEEDS[algo] if train_seeds is None else train_seeds
     trials = list(trials) if trials is not None else make_trials(algo)
     base = dict(base_hparams or {})
@@ -412,7 +411,9 @@ def tune(
     if select_only:
         results = [r for r in finished if r is not None]
         if results and len(results) < len(jobs) and (Path(results_dir) / f"{algo}_chosen.json").exists():
-            raise ValueError("Partial tuning results would replace an existing selection. Use a separate --results-dir.")
+            raise ValueError(f"{len(jobs) - len(results)} of {len(jobs)} runs are missing, so this would replace the "
+                             f"choice saved in {results_dir} with one from part of the search. "
+                             "Use a separate --results-dir.")
         for job, r in zip(jobs, finished):
             if r is None:
                 print(f"missing: {job['trial']} seed {job['seed']}")

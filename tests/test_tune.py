@@ -2,9 +2,9 @@
 step budgets (this checks the plumbing and the choosing rule, not learning).
 
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. On
-2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added those about
-reusing finished runs.
-OpenAI Codex added legacy-cache, output preservation, partial selection and tie-breaking tests during the December 2 audit.
+2026-12-02, at Ahad's, OpenAI Codex added the ones about the main runs' configuration, the
+saved choice that must survive an empty or partial search, and the final policy's ties, and
+Claude Code added those about reusing finished runs.
 """
 
 from __future__ import annotations
@@ -354,20 +354,31 @@ def test_main_runs_checks_configuration_and_legacy_checkpoints(tmp_path):
     assert manifest.read_bytes() == before
 
 
-def test_legacy_learning_curve_is_scored_on_requested_episodes(tmp_path, monkeypatch):
-    _tiny_tune(tmp_path, trials=make_trials("ppo", {}))
-    path = tmp_path / "runs" / "ppo" / "default_seed5" / "eval.json"
-    saved = json.loads(path.read_text())
-    saved.pop("curve_seeds")
-    for point in saved["curve"]:
-        point["return_mean"] = -999
-    path.write_text(json.dumps(saved))
-    monkeypatch.setattr(tune_mod, "train", lambda *a, **k: pytest.fail("legacy run retrained"))
-    _tiny_tune(tmp_path, trials=make_trials("ppo", {}), curve_episodes=1, select_only=True)
-    curves = pd.read_csv(tmp_path / "results" / "ppo_curves.csv")
-    seed = curves[curves.seed == 5]
-    assert (seed["return_mean"] != -999).all()
-    assert seed.iloc[-1]["return_mean"] == pytest.approx(saved["returns"][0])
+def _save_as_before_dec_2(run_dir):
+    """eval.json without its curve's episodes and its commit, as our real tuning runs were saved."""
+    saved = json.loads((run_dir / "eval.json").read_text())
+    del saved["curve_seeds"], saved["git"]
+    (run_dir / "eval.json").write_text(json.dumps(saved))
+
+
+def test_an_older_tuning_run_is_reused_as_it_was_saved(tmp_path, monkeypatch):
+    _tiny_tune(tmp_path)
+    before = (tmp_path / "results" / "ppo_curves.csv").read_bytes()
+    for run_dir in (tmp_path / "runs" / "ppo").iterdir():
+        _save_as_before_dec_2(run_dir)
+        for checkpoint in (run_dir / "checkpoints").iterdir():
+            checkpoint.unlink()  # the saved curve must not depend on them
+    monkeypatch.setattr(tune_mod, "run_episode", lambda *a, **k: pytest.fail("a finished run was played again"))
+    _tiny_tune(tmp_path, select_only=True)
+    assert (tmp_path / "results" / "ppo_curves.csv").read_bytes() == before
+
+
+def test_an_older_tuning_run_with_another_curve_is_refused(tmp_path):
+    _tiny_tune(tmp_path)  # two curve episodes
+    for run_dir in (tmp_path / "runs" / "ppo").iterdir():
+        _save_as_before_dec_2(run_dir)
+    with pytest.raises(ValueError, match="curve episodes"):
+        _tiny_tune(tmp_path, curve_episodes=1, select_only=True)
 
 
 def test_empty_selection_preserves_previous_outputs(tmp_path):
@@ -380,15 +391,17 @@ def test_empty_selection_preserves_previous_outputs(tmp_path):
 
 
 def test_partial_selection_records_completed_seeds_and_preserves_existing_results(tmp_path):
-    _tiny_tune(tmp_path, train_seeds=[5], trials=make_trials("ppo", {}))
+    _tiny_tune(tmp_path, trials=make_trials("ppo", {}))  # one trial and one seed, of two each
     output = tmp_path / "partial"
     record = _tiny_tune(tmp_path, train_seeds=[5, 6], results_dir=output, select_only=True)
     assert record["requested_train_seeds"] == [5, 6]
     assert record["train_seeds"] == [5]
     assert record["completed_seeds_by_trial"] == {"default": [5]}
     assert record["n_requested_trials"] == 2 and record["n_trials"] == 1
-    with pytest.raises(ValueError, match="Partial tuning results"):
+    before = {p.name: p.read_bytes() for p in output.iterdir()}
+    with pytest.raises(ValueError, match="3 of 4 runs are missing"):
         _tiny_tune(tmp_path, train_seeds=[5, 6], results_dir=output, select_only=True)
+    assert before == {p.name: p.read_bytes() for p in output.iterdir()}
 
 
 def test_final_wins_tie_at_same_recorded_step():

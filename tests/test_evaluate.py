@@ -1,7 +1,7 @@
 """Tests for experiments/evaluate.py with tiny runs (plumbing and bookkeeping, not learning).
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request.
-OpenAI Codex added a regression test for protecting existing results during the December 2 audit.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. OpenAI Codex
+added the last one on 2026-12-02, at Ahad's.
 """
 
 from __future__ import annotations
@@ -94,6 +94,7 @@ def test_summary_pairs_differences_by_episode():
     assert s.loc["ppo", "diff_vs_stock_rule"] == pytest.approx(0.0)
     assert s.loc["ppo", "seed_sd"] == pytest.approx(np.std([6.5, 5.5], ddof=1))
     assert np.isnan(s.loc["ppo", "gini_harvest"])
+
 
 def test_different_design_preserves_an_existing_evaluation(tiny_runs, tmp_path):
     picks = tiny_runs / "results"

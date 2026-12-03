@@ -18,7 +18,7 @@ The observation never shows it; the governor can only notice it through the catc
 
 Scaffolded by Claude Code. _init_history and step are Ahad's (Task 4 of the first plan);
 _draw_fleet_change and _apply_fleet_change are Ahad's (Task 2 of the fleet-changes plan).
-OpenAI Codex added finite-value validation for replacement harvesters during the December 2 audit.
+On 2026-12-02, OpenAI Codex made replace_harvesters refuse parameters that aren't finite.
 """
 
 from __future__ import annotations
@@ -403,10 +403,8 @@ class FisheryEnv(gym.Env):
         names = [type_name] * idx.size if isinstance(type_name, str) else list(type_name)
         if len(names) != idx.size:
             raise ValueError(f"expected one type name per index ({idx.size}), got {len(names)}")
-        if not np.all(np.isfinite(new_a)) or not np.all(np.isfinite(new_b)):
-            raise ValueError("a and b must be finite")
-        if np.any(new_a <= 0) or np.any(new_b <= 0):
-            raise ValueError("a and b must be positive")
+        if not all(np.all((x > 0) & np.isfinite(x)) for x in (new_a, new_b)):
+            raise ValueError("a and b must be positive and finite")
         self._a[idx] = new_a
         self._b[idx] = new_b
         for i, name in zip(idx, names):

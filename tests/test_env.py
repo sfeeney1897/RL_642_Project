@@ -6,7 +6,9 @@ the reset history, step), so they fail until those are done. When this whole fil
 passes, the interface is ready for Sean (Handoff 1).
 
 Run: .venv/bin/python -m pytest tests/test_env.py -q
-OpenAI Codex added a nonfinite-input regression test during the December 2 audit.
+
+AI use: OpenAI Codex added the checks on values that aren't finite on 2026-12-02, at Ahad's
+request, and Claude Code merged them into the tests that were here.
 """
 
 from __future__ import annotations
@@ -73,14 +75,22 @@ def test_config_defaults_match_spec():
         ("growth_rate", 1.5),  # r > 1 would let the stock overshoot K
         ("epsilon", 1.0),
         ("tau_max", 0.0),
+        ("tau_max", float("inf")),
+        ("carrying_capacity", float("inf")),
+        ("intervention_cost", float("inf")),
+        ("depletion_penalty", float("inf")),
         ("noise_sigma", -0.1),
+        ("noise_sigma", float("nan")),
+        ("growth_noise_sigma", float("inf")),
         ("benefit", "quadratic"),
+        ("n_harvesters", 8.5),
         ("max_steps", 0),
+        ("max_steps", 200.5),
         ("initial_stock_range", (0.5, 0.2)),
     ],
 )
 def test_config_rejects_out_of_range_values(field, value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=field):
         FisheryConfig(**{field: value})
 
 
@@ -367,6 +377,17 @@ def test_replace_harvesters_accepts_one_type_name_per_index():
         env.replace_harvesters([0, 1], a=0.05, b=0.03, type_name=["ordinary"])  # one name per index
 
 
+@pytest.mark.parametrize("bad", [{"a": float("nan")}, {"a": 0.0}, {"b": float("inf")}])
+def test_replace_harvesters_rejects_bad_parameters_before_changing_anything(bad):
+    env = FisheryEnv()
+    env.reset(seed=0)
+    before = env.population_params
+    with pytest.raises(ValueError, match="positive and finite"):
+        env.replace_harvesters([0], **{"a": 0.05, "b": 0.03, **bad})
+    for old, new in zip(before, env.population_params):
+        np.testing.assert_array_equal(old, new)
+
+
 # --- Fleet changes (fail until Task 2 of the fleet-changes plan) --------------------------
 # docs/design/fleet-changes-and-pilots.md: at most one unannounced change per episode, drawn at
 # reset after the population and before S_0, always with the same number of draws.
@@ -585,16 +606,3 @@ def test_shocks_scale_regrowth_exactly_and_ignore_the_action(make_env):
         assert len(set(shocks)) == 200  # a fresh shock every step
         states.append(env.np_random.bit_generator.state)
     assert states[0] == states[1]  # one draw a step, whatever the action
-
-def test_nonfinite_fishery_inputs_are_rejected_before_mutation():
-    from fishery import FisheryConfig, FisheryEnv
-    for field in ("carrying_capacity", "tau_max", "intervention_cost", "depletion_penalty", "noise_sigma", "growth_noise_sigma"):
-        with pytest.raises(ValueError, match="finite"):
-            FisheryConfig(**{field: float("inf")})
-    env = FisheryEnv()
-    env.reset(seed=42)
-    before = env.population_params
-    with pytest.raises(ValueError, match="finite"):
-        env.replace_harvesters([0], float("nan"), 0.1)
-    for old, new in zip(before, env.population_params):
-        np.testing.assert_array_equal(old, new)

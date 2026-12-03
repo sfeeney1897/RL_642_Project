@@ -5,6 +5,8 @@ Usage, from the repo root with the `fishery` conda env active:
     python -m experiments.evaluate                    # 500 episodes, 200 steps
     python -m experiments.evaluate --max-steps 400    # longer rollouts, to catch delayed depletion
     python -m experiments.evaluate --dry-run          # list the jobs, run nothing
+    python -m experiments.evaluate --episodes 10 --results-dir runs/eval_preview \\
+        --checkpoints-dir experiments/results         # a quick look, away from the saved results
 
 What runs:
 - Scenarios: all of fishery.scenarios.SCENARIOS (Ahad's ahad-baselines branch), each one
@@ -31,9 +33,11 @@ Outputs, in experiments/results/ (<tag> is h<max_steps>, e.g. h200):
                                  every metric in evaluation.metrics.episode_metrics
     eval_<tag>_summary.csv       one row per (scenario, controller); see summarize()
     eval_<tag>.json              the command, git state, seeds, controllers and checkpoints
+If that folder already has an evaluation with the same horizon but other episodes, scenarios or
+training seeds, the command stops instead of replacing it.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
-OpenAI Codex protected existing evaluation outputs and separated the checkpoint input directory during the December 2 audit.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex added that check and --checkpoints-dir.
 """
 
 from __future__ import annotations
@@ -220,11 +224,12 @@ def evaluate_all(
     checkpoints_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     if episodes < 1 or max_steps < 1:
-        raise ValueError("episodes and max_steps must be positive")
+        raise ValueError("episodes and max_steps must be at least 1")
     scenarios = list(SCENARIOS) if scenarios is None else list(scenarios)
     train_seeds = list(train_seeds)
-    if not scenarios or not train_seeds or len(set(scenarios)) != len(scenarios) or len(set(train_seeds)) != len(train_seeds):
-        raise ValueError("scenarios and training seeds must be nonempty and unique")
+    for name, values in (("scenarios", scenarios), ("training seeds", train_seeds)):
+        if not values or len(set(values)) < len(values):
+            raise ValueError(f"{name} must be given, and only once each")
     results_dir = Path(results_dir)
     picks_dir = results_dir if checkpoints_dir is None else Path(checkpoints_dir)
     tag = f"h{max_steps}"
@@ -239,8 +244,8 @@ def evaluate_all(
                        and set(previous["scenarios"]) == set(scenarios)
                        and all(set(previous["governors"][a]["train_seeds"]) == set(train_seeds) for a in GOVERNORS))
         if not same_design:
-            raise ValueError("A different evaluation already exists at this horizon. Use a fresh --results-dir "
-                             "and point --checkpoints-dir to the saved checkpoint selections.")
+            raise ValueError(f"{manifest} is from a different evaluation, which this one would replace. Use a separate "
+                             "--results-dir, and point --checkpoints-dir to the folder with checkpoints_<algo>.json.")
     jobs = make_jobs(seeds, max_steps, scenarios, train_seeds, runs_root, picks_dir)
 
     def progress(job, result):

@@ -6,13 +6,15 @@ pilots/results/chosen.json records the search space, the trial count and why eac
 was chosen. "FIRST TRY" values were kept from the first try without a sweep, as the
 design says, and the report must say so. The other values come from
 report/lit_survey.tex (spec).
-OpenAI Codex added finite scalar and integral count validation during the December 2 audit.
+
+AI use: on 2026-12-02, OpenAI Codex made the checks refuse counts that aren't whole numbers and
+values that aren't finite. The comments below say what else was an AI tool's call.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite
+from math import inf
 from numbers import Integral
 
 # The demand noise for the noise scenario. pilots/results/chosen.json records it as
@@ -66,21 +68,20 @@ class FisheryConfig:
         low, high = self.initial_stock_range
         lo, hi = self.fleet_change_window
         window_is_steps = isinstance(lo, Integral) and isinstance(hi, Integral)
-        for name in ("carrying_capacity", "tau_max", "intervention_cost", "depletion_penalty",
-                     "noise_sigma", "growth_noise_sigma"):
-            if not isfinite(getattr(self, name)):
-                raise ValueError(f"{name} must be finite")
         checks = [
-            (isinstance(self.n_harvesters, Integral) and self.n_harvesters >= 1, "n_harvesters must be a positive integer"),
-            (self.carrying_capacity > 0, "carrying_capacity must be positive"),
+            (
+                isinstance(self.n_harvesters, Integral) and self.n_harvesters >= 1,
+                "n_harvesters must be a positive integer",
+            ),
+            (0 < self.carrying_capacity < inf, "carrying_capacity must be positive and finite"),
             (0 < self.growth_rate <= 1, "growth_rate must satisfy 0 < r <= 1 (keeps the stock in [0, K])"),
-            (self.tau_max > 0, "tau_max must be positive"),
+            (0 < self.tau_max < inf, "tau_max must be positive and finite"),
             (0 < self.epsilon < 1, "epsilon must be in (0, 1)"),
             (0 < self.s_crit_frac < 1, "s_crit_frac must be in (0, 1)"),
-            (self.intervention_cost >= 0, "intervention_cost must be non-negative"),
-            (self.depletion_penalty >= 0, "depletion_penalty must be non-negative"),
-            (self.noise_sigma >= 0, "noise_sigma must be non-negative"),
-            (self.growth_noise_sigma >= 0, "growth_noise_sigma must be non-negative"),
+            (0 <= self.intervention_cost < inf, "intervention_cost must be non-negative and finite"),
+            (0 <= self.depletion_penalty < inf, "depletion_penalty must be non-negative and finite"),
+            (0 <= self.noise_sigma < inf, "noise_sigma must be non-negative and finite"),
+            (0 <= self.growth_noise_sigma < inf, "growth_noise_sigma must be non-negative and finite"),
             (self.benefit in ("log", "linear"), "benefit must be 'log' or 'linear'"),
             (isinstance(self.max_steps, Integral) and self.max_steps >= 1, "max_steps must be a positive integer"),
             (0 <= low <= high <= 1, "initial_stock_range must satisfy 0 <= low <= high <= 1 (fractions of K)"),
