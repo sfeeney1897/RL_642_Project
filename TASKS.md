@@ -12,10 +12,10 @@ Mark a task done by changing `[ ]` to `[x]` and pushing. If you swap tasks or tr
 |---|---|---|
 | Code | Simulator, validation tests, baselines, informed reference, evaluation scenarios | PPO and RecurrentPPO training, hyperparameters, evaluation harness, metrics, statistics, figures |
 | Report | Introduction, related work, problem formulation, baselines, environment parameter choices | Methods, experimental setup, results, RL hyperparameter choices |
-| Also owns | README, final report PDF (from Dec 1) | Main training runs, video editing and unlisted upload (from Dec 1) |
-| Video | Part 1 of `video/script.md`: the question, the problem, the simulator, the baselines (about 2:20) | Part 2: the governors, the evaluation, the results, the takeaways (about 2:20) |
+| Also owns | README and final report PDF (from Dec 1) | Main training runs, the finished video and its unlisted upload |
+| Video | Part 1 of `video/script.md`: the problem, the charge, how a governor learns, the two benchmarks (3:34, recorded) | Part 2: the two governors, their training, the results, the takeaways (about 1:50) |
 
-**From Tue Dec 1 (Ahad's call):** Claude Code drafts all of Ahad's remaining writing: the simulator track's report sections, first drafts of the shared sections (abstract, discussion, conclusion), the README and the video slides. It also builds and checks the final PDF. Ahad reads the drafts, to be able to explain them, records Part 1 of the video, and submits. Sean's sections and the video editing stay with Sean.
+**From Tue Dec 1 (Ahad's call):** Claude Code drafts all of Ahad's remaining writing: the simulator track's report sections, first drafts of the shared sections (abstract, discussion, conclusion), the README and the video slides. It also builds and checks the final PDF. Ahad reads the drafts, to be able to explain them, records Part 1 of the video, and submits. Sean's sections stay with Sean, and so does the finished video. Claude Code edited Part 1 of it.
 
 ## Ahad: simulator and controllers
 
@@ -47,8 +47,8 @@ This track is the critical path: the real experiments can't start until the simu
 **Deliverables**
 
 - [x] **Wed Dec 2** · **README.** Setup, tests, a three-minute quick start (`python quickstart.py`), and how to reproduce each result, with run times. Claude Code wrote it. It ran the setup, the tests, the quick start, and every pilot and figure command in a plain copy of the repository, as a grader with the zip would, and the pilot results came out the same. It did not rerun the governors' tuning, training or evaluation, which take hours.
-- [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` over `video/slides.pdf` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
-- [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1, since Sean now edits the video). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
+- [x] **Thu Dec 3** · **Video, Part 1.** Recorded in Ahad's own words. Claude Code edited it and matched `video/script.md` and `video/slides.pdf` to it. The result is `video/part1.mp4` (3:34). `video/script.md` lists the sentences that can go from it, so that the video stays under 5 minutes.
+- [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
 
 ## Sean: learning and evaluation
 
@@ -87,8 +87,9 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 
 **Deliverables**
 
-- [ ] **Thu Dec 3** · **Video.** Record Part 2 of `video/script.md` over `video/slides.pdf`, join it with Ahad's Part 1, export an mp4 of 5 minutes or less, and upload it to YouTube as unlisted (changed Tue Dec 1).
-- ~~**Thu Dec 3** · **Final PDF.**~~ Moved to Ahad on Tue Dec 1, since Sean now edits the video.
+- [ ] **Thu Dec 3** · **Video, Part 2.** Record your voice for slides 7 to 11, with the lines in `video/script.md`. Aim for about 1:50.
+- [ ] **Fri Dec 4** · **Finished video.** Join both parts into one mp4 of 5 minutes or less, upload it to YouTube as unlisted, and send Ahad the link. `video/script.md` says how, and which sentences can go from Part 1.
+- ~~**Thu Dec 3** · **Final PDF.**~~ Moved to Ahad on Tue Dec 1.
 
 ## Together
 
@@ -110,8 +111,8 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 | Fri Nov 27 – Sun Nov 29 | Sean | Ahad is away. Sean reviews and merges PR #3, then tunes the RL hyperparameters and starts the main training runs on the frozen config. |
 | **Tue Dec 1** (moved from Mon Nov 30) | Sean → Both | **Handoff 3:** experiments frozen and figures ready; results review |
 | Tue Dec 1 – Wed Dec 2 | Both | Write sections and the README |
-| Thu Dec 3 | Both | Record the video separately: Ahad sends Part 1 to Sean, who joins the parts and uploads it. Ahad assembles the PDF. Proofread each other's sections |
-| Fri Dec 4 | Both | Buffer day; submit by 11:59pm |
+| Thu Dec 3 | Both | Record the video separately: Ahad reads Part 1 and Sean reads Part 2, and Sean joins them. Ahad assembles the PDF. Proofread each other's sections |
+| Fri Dec 4 | Both | Sean uploads the finished video. Submit by 11:59pm |
 
 ## Worth knowing
 

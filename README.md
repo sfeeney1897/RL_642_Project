@@ -113,7 +113,7 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())  
 | `tests/` | The automated tests |
 | `docs/design/` | Design notes: the environment, the pilot runs, and the baselines and scenarios |
 | `report/` | The report (`main.tex`), its figures and tables, and our proposal with the literature survey (`lit_survey.tex`) |
-| `video/` | The video's script and slides |
+| `video/` | The video's script and slides, and its first part |
 | `TASKS.md` | Who did what |
 
 ## Reproduce the results
@@ -187,7 +187,8 @@ We used two AI coding assistants, as [the course's AI policy](https://people.eng
 
 - **Simulator code.** Claude Code scaffolded the environment, the informed reference and their tests. Ahad then wrote the functions that make them work, with tests for them: the harvesters' requests, the catch and its allocation, the regrowth and the reward; the population sampler; the environment's step and observation history; the fleet-change schedule; and the informed reference's methods. From November 25, Claude Code wrote the pilot, baseline, tuning and scenario code.
 - **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction.
-- **Writing.** Claude Code drafted the design notes, this README, most of the report and the video's script, and built the video's slides. Codex drafted the report's sections on the governors, the experimental setup, the RL hyperparameters, the results and the 400-step evaluation, and Claude Code corrected and completed them. The report's AI-use section lists who drafted what.
+- **Writing.** Claude Code drafted the design notes, this README and most of the report. Codex drafted the report's sections on the governors, the experimental setup, the RL hyperparameters, the results and the 400-step evaluation, and Claude Code corrected and completed them. The report's AI-use section lists who drafted what.
+- **Video.** Claude Code drafted the script and built the slides. It rewrote both on December 3, after Codex's review. Ahad recorded the first part in their own words, and Claude Code then matched the script to it. Claude Code also edited parts of the video: it transcribed the recordings with the Whisper speech-recognition model to find the cuts, took out mistakes and long pauses, removed the background noise with macOS's voice isolation, and laid the sound over the slides. Sean is responsible for the finished video. The voices are our own, not generated.
 - **Review.** On December 2, at Ahad's request, Codex reviewed the code, the report, the video's script and the slides in four rounds. It corrected the statistics that compare a governor's selected and final policies. It found that the training, tuning and evaluation scripts could reuse results made with other settings, or replace saved results with ones from other settings or fewer runs. It also found that the simulator and the quick start accepted some invalid inputs. It fixed most of this itself, with tests. For the report, it found a source, a table that cut off half steps, and statements that were wrong or too strong. Claude Code checked every point and every change, and corrected what was still wrong.
 
 We reviewed and tested all of it. Each module's docstring says what Claude Code and Codex wrote.
