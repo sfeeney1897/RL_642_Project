@@ -108,6 +108,7 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())  
 | `training/`, `tuning/` | Training PPO and RecurrentPPO, and the search for their hyperparameters |
 | `evaluation/` | Runs any controller on chosen episodes and computes the metrics |
 | `experiments/` | The main training runs, the choice of checkpoints, the held-out evaluation, the statistics, and the results figures |
+| `models/` | The ten trained governors in the report: for each training seed of PPO and RecurrentPPO, the checkpoint we chose and the final policy |
 | `pilots/` | The pilot runs that set the simulator's parameters and tuned the baselines |
 | `*/results/` | What those scripts wrote, including the numbers behind the report's tables and figures |
 | `tests/` | The automated tests |
@@ -147,7 +148,16 @@ The result files are in the repository, so you can rerun any step in the first t
 
 For the 400-step evaluation in the report's appendix, add `--max-steps 400` to the last three commands.
 
-The trained policies (`runs/`) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` and `evaluate` need `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics.
+**Without retraining.** `models/` holds the ten governors that the report evaluates. For each training seed it has the checkpoint that we chose (in `checkpoints/`), the final policy (`model.zip`) and the run's settings, laid out like `runs/main/`. So the held-out evaluation, and everything after it, runs without the hours of training:
+
+```
+python -m experiments.evaluate --runs-root models --results-dir runs/eval_models --checkpoints-dir experiments/results
+python -m experiments.stats --results-dir runs/eval_models
+```
+
+This writes to its own folder, so it can't replace our results. Its returns match ours exactly: we checked every controller on five episodes of two scenarios. To look at one governor, `training.train.load_run("models/recurrent_ppo/seed0", "model_500000_steps")` loads it and `make_env_for_run` builds its environment. `checkpoints_*.json` names each seed's chosen checkpoint.
+
+The other training outputs (`runs/`: every checkpoint and the TensorBoard logs) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` needs `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics.
 
 To try other settings, give your runs their own folders, so that they don't replace our results:
 
@@ -186,7 +196,7 @@ With TeX Live or MiKTeX, use `latexmk -pdf -outdir=build main.tex` instead. The 
 We used two AI coding assistants, as [the course's AI policy](https://people.engr.tamu.edu/guni/csce642/policies.html) allows: Claude Code (Anthropic, model Claude Opus 5.5) on both tracks from the start, and OpenAI Codex for reviews, fixes and drafts on December 2.
 
 - **Simulator code.** Claude Code scaffolded the environment, the informed reference and their tests. Ahad then wrote the functions that make them work, with tests for them: the harvesters' requests, the catch and its allocation, the regrowth and the reward; the population sampler; the environment's step and observation history; the fleet-change schedule; and the informed reference's methods. From November 25, Claude Code wrote the pilot, baseline, tuning and scenario code.
-- **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction.
+- **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction. On December 3, it also copied the ten evaluated governors into `models/` and checked that they give the same results.
 - **Writing.** Claude Code drafted the design notes, this README and most of the report. Codex drafted the report's sections on the governors, the experimental setup, the RL hyperparameters, the results and the 400-step evaluation, and Claude Code corrected and completed them. The report's AI-use section lists who drafted what.
 - **Video.** Claude Code drafted the script and built the slides. It rewrote both on December 3, after Codex's review. Ahad recorded the first part in their own words, and Claude Code then matched the script to it. Claude Code also edited parts of the video: it transcribed the recordings with the Whisper speech-recognition model to find the cuts, took out mistakes and long pauses, removed the background noise with macOS's voice isolation, and laid the sound over the slides. Sean is responsible for the finished video. The voices are our own, not generated.
 - **Review.** On December 2, at Ahad's request, Codex reviewed the code, the report, the video's script and the slides in four rounds. It corrected the statistics that compare a governor's selected and final policies. It found that the training, tuning and evaluation scripts could reuse results made with other settings, or replace saved results with ones from other settings or fewer runs. It also found that the simulator and the quick start accepted some invalid inputs. It fixed most of this itself, with tests. For the report, it found a source, a table that cut off half steps, and statements that were wrong or too strong. Claude Code checked every point and every change, and corrected what was still wrong.

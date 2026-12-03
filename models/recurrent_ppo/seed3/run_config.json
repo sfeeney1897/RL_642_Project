@@ -1,0 +1,52 @@
+{
+  "algo": "recurrent_ppo",
+  "policy": "MlpLstmPolicy",
+  "seed": 3,
+  "total_timesteps": 1000000,
+  "hparams": {
+    "gamma": 0.99,
+    "learning_rate": 0.0001
+  },
+  "env_config": {
+    "n_harvesters": 8,
+    "carrying_capacity": 1.0,
+    "growth_rate": 0.5,
+    "tau_max": 3.0,
+    "epsilon": 0.05,
+    "s_crit_frac": 0.1,
+    "intervention_cost": 0.05,
+    "depletion_penalty": 1.0,
+    "noise_sigma": 0.0,
+    "benefit": "log",
+    "max_steps": 200,
+    "initial_stock_range": [
+      0.2,
+      1.0
+    ],
+    "fleet_change_prob": 0.0,
+    "fleet_change_window": [
+      50,
+      150
+    ],
+    "fleet_turnover": 0.5
+  },
+  "population": "training",
+  "history_len": 1,
+  "n_envs": 1,
+  "device": "cpu",
+  "torch_threads": 1,
+  "started": "2026-11-28T13:31:32",
+  "git": {
+    "commit": "a915c31328f2a3f096a4e779fe9d4c72a444285a",
+    "branch": "sean-tuning",
+    "dirty": false
+  },
+  "versions": {
+    "python": "3.12.16",
+    "gymnasium": "1.4.0",
+    "stable_baselines3": "2.9.2",
+    "sb3_contrib": "2.9.2",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.5"
+  }
+}
