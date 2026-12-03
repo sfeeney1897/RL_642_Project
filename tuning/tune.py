@@ -31,16 +31,19 @@ Method (agreed 2026-11-27; the report must state it):
   validation seeds, to check whether the main runs' budget is enough.
 
 Outputs, in tuning/results/:
-    <algo>_trials.csv     one row per trial and training seed
+    <algo>_trials.csv     one row per trial and training seed, with the commit that trained it
     <algo>_curves.csv     one row per checkpoint
     <algo>_summary.csv    one row per trial, ranked
     <algo>_chosen.json    search space, budget, seeds, trial count, rule, ranking, choice, reason
     <algo>_hparams.json   the chosen hyperparameters, for training.train --hparams
 
 Training runs go to runs/tuning/<algo>/<trial>_seed<S>/ (git-ignored). A finished run
-keeps its eval.json, so rerunning the command skips it and only trains what's missing.
+keeps its eval.json, so rerunning the command skips it and only trains what's missing. If a
+finished run was made with other settings, the command stops before it trains anything.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. It added the
+check on finished runs on 2026-12-02, at Ahad's, after OpenAI Codex found that a score could be
+reused under other settings.
 """
 
 from __future__ import annotations
@@ -62,7 +65,9 @@ import pandas as pd
 from evaluation import run_episode
 from evaluation.metrics import GAMMA, discounted_return
 from training.parallel import run_jobs
-from training.train import REPO_ROOT, _git_commit, load_run, make_env_for_run, train
+from training.train import (
+    REPO_ROOT, _git_commit, load_run, make_env_for_run, read_run_config, settings_that_differ, train,
+)
 
 TRAIN_SEEDS = {"ppo": (1000, 1001), "recurrent_ppo": (1000,)}
 VALIDATION_SEEDS = range(10_100, 10_300)  # the baselines' validation seeds (ahad-baselines)
@@ -156,6 +161,35 @@ def _checkpoint_steps(path: Path) -> int:
     return int(path.stem.split("_")[1])  # model_<N>_steps
 
 
+def saved_result(
+    algo: str,
+    trial: str,
+    hparams: dict[str, Any],
+    seed: int,
+    timesteps: int,
+    out_root: str,
+    val_seeds: list[int],
+    curve_seeds: list[int],
+    checkpoint_freq: int = CHECKPOINT_FREQ,
+    torch_threads: int = 1,
+) -> dict[str, Any] | None:
+    """The eval.json of a finished (trial, seed), or None if it hasn't finished. It's an error if
+    it was made with other settings, because its score would go into the results under these."""
+    run_dir = Path(out_root) / algo / f"{trial}_seed{seed}"
+    if not (run_dir / "eval.json").exists():
+        return None
+    result = json.loads((run_dir / "eval.json").read_text())
+    different = settings_that_differ(run_dir, algo, seed, timesteps, hparams, checkpoint_freq, torch_threads)
+    if result["val_seeds"] != val_seeds:
+        different.append("validation episodes")
+    if result.get("curve_seeds", curve_seeds) != curve_seeds:  # not saved before 2026-12-02
+        different.append("curve episodes")
+    if different:
+        raise ValueError(f"{run_dir} differs in {', '.join(different)}. "
+                         "Use a separate --out-root and --results-dir for different settings.")
+    return {"git": read_run_config(run_dir)["git"], **result}  # eval.json has it since 2026-12-02
+
+
 def run_trial_seed(
     algo: str,
     trial: str,
@@ -169,10 +203,11 @@ def run_trial_seed(
     torch_threads: int = 1,
 ) -> dict[str, Any]:
     """Train one (trial, seed), score its checkpoints and final policy, save eval.json."""
+    finished = saved_result(algo, trial, hparams, seed, timesteps, out_root, val_seeds, curve_seeds,
+                            checkpoint_freq, torch_threads)
+    if finished is not None:
+        return finished
     run_dir = Path(out_root) / algo / f"{trial}_seed{seed}"
-    eval_path = run_dir / "eval.json"
-    if eval_path.exists():
-        return json.loads(eval_path.read_text())
     if run_dir.exists():  # an interrupted run: keep it aside rather than delete it
         run_dir.rename(run_dir.with_name(f"{run_dir.name}.incomplete-{datetime.now():%Y%m%d-%H%M%S}"))
 
@@ -194,12 +229,13 @@ def run_trial_seed(
 
     result = {
         "algo": algo, "trial": trial, "seed": seed, "hparams": hparams, "timesteps": timesteps,
+        "git": read_run_config(run_dir)["git"],
         "env_steps": timing["env_steps"], "wall_clock_seconds": timing["wall_clock_seconds"],
         "env_steps_per_second": timing["env_steps_per_second"],
         "val_seeds": list(val_seeds), "returns": final_returns, "depleted": final_depleted,
-        "curve": curve,
+        "curve_seeds": list(curve_seeds), "curve": curve,
     }
-    eval_path.write_text(json.dumps(result, indent=1))
+    (run_dir / "eval.json").write_text(json.dumps(result, indent=1))
     return result
 
 
@@ -270,6 +306,7 @@ def write_results(
             "return_se": float(np.std(r["returns"], ddof=1) / np.sqrt(len(r["returns"]))),
             "depletion_rate": float(np.mean(r["depleted"])), "env_steps": r["env_steps"],
             "wall_clock_seconds": r["wall_clock_seconds"], "env_steps_per_second": r["env_steps_per_second"],
+            "commit": r["git"]["commit"], "dirty": r["git"]["dirty"],
         })
         for c in r["curve"]:
             curve_rows.append({"trial": r["trial"], "seed": r["seed"], **c})
@@ -346,14 +383,12 @@ def tune(
                 checkpoint_freq=checkpoint_freq,
             ))
 
+    finished = [saved_result(**job) for job in jobs]  # stops here, before any training, if one has other settings
     if select_only:
-        results = []
-        for job in jobs:
-            path = Path(job["out_root"]) / algo / f"{job['trial']}_seed{job['seed']}" / "eval.json"
-            if path.exists():
-                results.append(json.loads(path.read_text()))
-            else:
-                print(f"missing: {path}")
+        results = [r for r in finished if r is not None]
+        for job, r in zip(jobs, finished):
+            if r is None:
+                print(f"missing: {job['trial']} seed {job['seed']}")
     else:
         done = {"n": 0}
 
