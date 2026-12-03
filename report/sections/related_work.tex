@@ -32,25 +32,25 @@ closest to ours and how we differ from it.
 \subsection{Renewable-Resource Economics}
 
 Clark~\cite{clark2010bioeconomics} combines population dynamics with economics
-to ask how a biological resource should be harvested over time. In his
+to ask how a biological resource should be harvested over time. In the book's
 surplus-production models, an open-access fishery expands its effort until the
 economic rent is gone, often leaving the stock well below its most productive
-level. He uses optimal control to derive the stock that maximizes the present
+level. Clark uses optimal control to derive the stock that maximizes the present
 value of the harvest, and shows that a well-chosen tax on catch or effort can,
 in principle, steer self-interested harvesters there. Computing that tax
 requires knowing the stock dynamics and the harvesters' costs. We take from
-Clark the logistic growth model and the idea of a corrective charge, and ask
+this work the logistic growth model and the idea of a corrective charge, and ask
 whether a governor can learn the charge when the harvesters' responses are
 hidden and differ between populations.
 
 Reed~\cite{reed1979escapement} studies stocks whose regrowth is multiplied by
-a random shock. Under conditions on harvesting costs, he proves that a
+a random shock, and proves that, under conditions on harvesting costs, a
 constant-escapement policy is optimal: harvest down to a fixed target whenever
 the stock is above it, and not at all otherwise. Our informed reference
 applies this rule through the charge (Section~\ref{sec:informed}), and our
-recruitment-shock scenario uses shocks of this kind. Our objective differs
-from his. It has a concave benefit, an intervention cost, a depletion penalty
-and a bounded charge, so his optimality result does not carry over, and the
+recruitment-shock scenario uses shocks of this kind. Our objective differs from
+Reed's. It has a concave benefit, an intervention cost, a depletion penalty
+and a bounded charge, so the optimality result does not carry over, and the
 reference is not an upper bound. With a linear benefit, no intervention cost
 and charge bounds wide enough to implement any target harvest, the best
 escapement would solve $\gamma_G f'(X^*) = 1$ for the growth function
