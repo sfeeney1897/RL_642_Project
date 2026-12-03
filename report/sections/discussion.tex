@@ -76,9 +76,9 @@ We did not test why, and memory is not the only difference between the two
 governors. Each has its own network, inputs and hyperparameters: the recurrent
 governor's learning rate, for example, is a third of PPO's. One possibility is
 that PPO's eleven inputs, with five steps of catches and charges, leave it more
-ways to extrapolate badly to fleets it never met than the recurrent governor's
-three. So our results show that the governor with learned memory generalized
-better, not how much of its lead is due to memory.
+ways to extrapolate badly to unfamiliar fleets than the recurrent governor's three.
+So our results show that the governor with learned memory generalized better, not
+how much of its lead is due to memory.
 
 \subsection{Deficiencies}
 

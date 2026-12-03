@@ -10,6 +10,7 @@
 %   - the checkpoint rule and the picks: experiments/select_checkpoints.py and
 %     experiments/results/checkpoints_*.csv (PPO's seeds 0-4: 400k, 800k, 200k,
 %     600k and 100k steps; RecurrentPPO's: 500k, 400k, 600k, 500k and 500k).
+%     experiments/figures.py draws the learning curves from the same files.
 % ============================================================================
 \section{Learned Governors}
 \label{sec:methods}
@@ -60,3 +61,14 @@ between 100{,}000 and 800{,}000 steps for PPO, and between 400{,}000 and
 episode. Our main finding still depends on it, so we evaluated the final policies
 as well (Table~\ref{tab:best-vs-final}) and discuss the difference in
 Section~\ref{sec:discussion}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{learning_curves.pdf}
+  \caption{Validation return of every saved policy of each training seed: a
+    checkpoint every 100{,}000 steps, and the final policy. Dots mark the policies
+    that we chose for evaluation, and crosses the final ones. The horizontal lines
+    are the informed reference and the tuned stock rule on the same validation
+    episodes.}
+  \label{fig:learning-curves}
+\end{figure}

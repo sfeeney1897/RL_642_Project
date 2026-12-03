@@ -30,10 +30,15 @@
 \usepackage{booktabs}  % the generated tables
 \usepackage{graphicx}  % figures, and \resizebox for the wide tables
 \usepackage[tableposition=top]{caption}  % a gap between each table and its caption above
+\usepackage[section]{placeins}  % figures and tables stay in their own section
 \usepackage[hidelinks]{hyperref}
 
 \setlist{nosep,leftmargin=*}
 \setlength{\emergencystretch}{2em}  % lets TeX loosen a line rather than overflow the margin
+% Figures and tables share pages with text. One gets a page without text only if it fills most of it.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
 \graphicspath{{figures/}}
 
 \newcommand{\todo}[1]{\textbf{[TODO: #1]}}

@@ -81,12 +81,12 @@ ignoring the change costs 0.93. We therefore made that change an evaluation
 scenario, aggressive entry, rather than a training condition.
 
 \paragraph{Noise.} Criterion 7 was to choose the smallest $\sigma$ that lowers
-the best constant charge's return by at least 1 while criterion 2 still holds.
-No value did. Demand noise up to 0.02 slightly raised that return, from
+the best constant charge's return by at least 1 while criteria 2a and 2b still
+hold. No value did. Demand noise up to 0.02 slightly raised that return, from
 $-1.04$ to $-0.84$, because the zero floor on requests turns symmetric noise
 into extra expected catch near a harvester's shut-off charge. After the sweep,
-we added a fallback rule: the largest $\sigma$ tried at which criterion 2
-still holds, which is $\sigma = 0.02$. It lowers the informed reference's
+we added a fallback rule: the largest $\sigma$ tried at which criteria 2a and 2b
+still hold, which is $\sigma = 0.02$. It lowers the informed reference's
 return by 0.22, and only the noise scenario uses it.
 
 \paragraph{Learnability.} With these values frozen, we checked criterion 6:
