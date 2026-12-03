@@ -4,8 +4,8 @@
 % Drafted by Claude Code on 2026-12-01 at Ahad's request, from the survey's
 % "Proposed Starting Point" and "What We Plan to Do" (Nov 9), rewritten as what
 % we did. Numbers: report/tables/results_main.tex and results_depletion.tex,
-% and PR #4 for PPO's seed 1. Still to do (Claude, Wed): cite a checked source
-% on fleet entry or "effort creep" where the todo marks it.
+% and PR #4 for PPO's seed 1. The two sources on changing fleets were added on
+% Dec 2 (the top of related_work.tex says how they were checked).
 % ============================================================================
 \section{Introduction}
 \label{sec:intro}
@@ -15,8 +15,11 @@ today, while the cost of a depleted stock falls on everyone, and fisheries are
 the classic case~\cite{clark2010bioeconomics}. A regulator can correct the
 incentive with a charge on each unit caught, but choosing the charge requires
 knowing how strongly the users respond to it. In practice those responses
-differ between users, are hidden from the regulator, and change as fleets
-change\todo{cite a checked source on fleet entry or effort creep}.
+differ between users, are hidden from the regulator, and shift as fleets
+change. Most estimates of how fast technology raises vessels' fishing power lie
+around 2--4\% per year~\cite{palomares2019creep}, and new harvesting can
+deplete a stock faster than its regulators can
+respond~\cite{berkes2006roving}.
 
 This project asks whether reinforcement learning can do that job. Our research
 question, unchanged from our proposal, is:
@@ -44,7 +47,7 @@ five other conditions, against tuned baselines and a reference that knows
 every harvester.
 
 Our answer is a qualified yes. Both learned governors matched a carefully
-tuned stock-dependent rule on the training mix, with returns of 8.76 and 8.74
+tuned stock-dependent rule on the training mix, with returns of 8.74 and 8.76
 against the rule's 8.70. Under the shift to more aggressive fleets, memory is
 what made learning generalize. With an all-aggressive fleet, the recurrent
 governor's return was 6.81, against 6.41 for the tuned rule and 1.06 for the
