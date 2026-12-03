@@ -1,20 +1,21 @@
-"""Tests for experiments/stats.py and a smoke test of experiments/figures.py.
+"""Tests for experiments/stats.py and experiments/figures.py.
 
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. On
-2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added the one about
-half steps.
-OpenAI Codex added a figure-range and final-policy regression test during the December 2 audit.
+2026-12-02, at Ahad's, OpenAI Codex added the one that pairs selected and final policies and
+the first versions of the two about the figures' contents, and Claude Code added the others
+about the figures, the seed means and half steps.
 """
 
 from __future__ import annotations
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
 
 from experiments import figures
 from experiments.evaluate import summarize
-from experiments.stats import compute_stats, crossed_stats, matrices
+from experiments.stats import compute_stats, crossed_stats, matrices, seed_means
 from fishery.scenarios import SCENARIOS
 
 
@@ -78,11 +79,8 @@ def test_figures_and_tables_build(tmp_path):
     stats = compute_stats(ep, n_boot=200)
     assert {"recurrent_ppo - stock_rule", "ppo - informed", "informed"} <= set(stats["quantity"])
     summary = summarize(ep)
-    seed_means = ep[ep["train_seed"].notna()].groupby(["scenario", "controller", "train_seed"]).agg(
-        ret=("discounted_return", "mean"), depleted=("depleted", "mean")).reset_index()
-    figures._style()
-    figures.fleet_shift_figure(stats, summary, seed_means, tmp_path)
-    figures.other_scenarios_figure(stats, seed_means, tmp_path)
+    figures.fleet_shift_figure(stats, summary, seed_means(ep), tmp_path)
+    figures.other_scenarios_figure(stats, seed_means(ep), tmp_path)
     for f in (figures.results_main_table, figures.results_diffs_table, figures.best_vs_final_table):
         f(stats, tmp_path, "test")
     for f in (figures.results_depletion_table, figures.results_secondary_table):
@@ -125,23 +123,72 @@ def test_selected_and_final_are_paired_by_training_seed():
     with pytest.raises(ValueError, match="different training seeds"):
         compute_stats(data[~missing_seed], n_boot=20)
 
-def test_figures_include_full_intervals_and_final_policies(monkeypatch, tmp_path):
-    import matplotlib.pyplot as plt
-    from experiments import figures
 
-    stats, summary, _ = figures.load(figures.RESULTS_DIR, 400)
-    captured = {}
-    monkeypatch.setattr(figures, "_save", lambda fig, out, name: captured.setdefault(name, fig))
-    figures.fleet_shift_figure(stats, summary, None, tmp_path)
-    figure = captured["fleet_shift"]
-    lo, hi = figure.axes[0].get_ylim()
-    rows = stats[stats.scenario.isin(figures.FLEET_SHIFT)
-                 & stats.quantity.isin(["ppo", "recurrent_ppo", "stock_rule", "adaptive"])]
-    assert lo <= rows.ci_lo.min() and hi >= rows.ci_hi.max()
-    plt.close(figure)
-    figures.learning_curves_figure(figures.RESULTS_DIR, tmp_path)
-    figure = captured["learning_curves"]
-    for ax in figure.axes:
-        # Ten periodic checkpoints and the distinct final model are joined for each of the five seeds.
-        assert sum(len(line.get_xdata()) == 11 for line in ax.lines) == 5
-    plt.close(figure)
+def test_seed_means_average_each_selected_policy_over_its_episodes():
+    returns = {("ppo", 1): (4.0, 6.0), ("ppo", 0): (1.0, 2.0), ("ppo_final", 0): (9.0, 9.0),
+               ("stock_rule", None): (7.0, 7.0)}
+    ep = pd.DataFrame([dict(scenario="training", controller=c, train_seed=seed, episode_seed=e, discounted_return=r)
+                       for (c, seed), rets in returns.items() for e, r in enumerate(rets)])
+    assert seed_means(ep).to_dict("list") == {
+        "scenario": ["training"] * 2, "controller": ["ppo"] * 2, "train_seed": [0, 1], "return_mean": [1.5, 5.0]}
+
+
+@pytest.mark.parametrize("steps", [200, 400])
+def test_the_saved_seed_means_agree_with_the_saved_summary(steps):
+    """The dots in the figures are the seeds behind the means and standard deviations in the tables."""
+    _, summary, seeds = figures.load(figures.RESULTS_DIR, steps)
+    runs = seeds.groupby(["scenario", "controller"])["return_mean"].agg(["count", "mean", "std"])
+    saved = summary.set_index(["scenario", "controller"]).loc[runs.index]
+    assert len(runs) == 2 * len(SCENARIOS) and (runs["count"] == 5).all()
+    np.testing.assert_allclose(runs["mean"], saved["return_mean"], atol=1e-6)
+    np.testing.assert_allclose(runs["std"], saved["seed_sd"], atol=1e-6)
+
+
+def _drawn(monkeypatch, draw, *args):
+    """The figure that `draw` makes when it's called on its own, and how it would be cropped."""
+    caught = []
+    monkeypatch.setattr(figures, "_save", lambda fig, out, name: caught.append((fig, plt.rcParams["savefig.bbox"])))
+    with plt.rc_context():
+        plt.rcdefaults()
+        draw(*args)
+    return caught[0]
+
+
+@pytest.mark.parametrize("steps", [200, 400])
+def test_the_main_figure_shows_every_interval_and_every_seed(steps, monkeypatch, tmp_path):
+    stats, summary, seeds = figures.load(figures.RESULTS_DIR, steps)
+    fig, _ = _drawn(monkeypatch, figures.fleet_shift_figure, stats, summary, seeds, tmp_path)
+    ax = fig.axes[0]
+    lo, hi = ax.get_ylim()
+    shown = stats[stats["scenario"].isin(figures.FLEET_SHIFT) & stats["quantity"].isin(figures.COLORS)]
+    assert lo < shown["ci_lo"].min() and hi > shown["ci_hi"].max()
+
+    means = seeds[seeds["scenario"].isin(figures.FLEET_SHIFT)]["return_mean"]
+    dots = [y for c in ax.collections for _, y in c.get_offsets() if len(c.get_offsets()) > 1]
+    np.testing.assert_allclose(sorted(dots), sorted(means[means >= lo]))
+    below = means[means < lo]  # PPO's seed 1 with all-aggressive fleets: an arrow at the edge, with its value
+    assert len(below) == 1
+    assert [t.get_text() for t in ax.texts] == [f"seed at \N{MINUS SIGN}{-below.iloc[0]:.1f}"]
+    plt.close(fig)
+
+
+def test_the_learning_curves_end_at_the_final_policies(monkeypatch, tmp_path):
+    fig, _ = _drawn(monkeypatch, figures.learning_curves_figure, figures.RESULTS_DIR, tmp_path)
+    for ax, algo in zip(fig.axes, ("ppo", "recurrent_ppo")):
+        table = pd.read_csv(figures.RESULTS_DIR / f"checkpoints_{algo}.csv")
+        final = table[table["policy"] == "final"].sort_values("seed")["return_mean"]
+        curves = [line for line in ax.lines if len(line.get_xdata()) == 11]  # ten checkpoints, then the final policy
+        np.testing.assert_allclose([line.get_ydata()[-1] for line in curves], final)
+    plt.close(fig)
+
+
+def test_a_figure_drawn_on_its_own_has_the_reports_style(monkeypatch, tmp_path):
+    stats, summary, seeds = figures.load(figures.RESULTS_DIR)
+    for draw, args in ((figures.fleet_shift_figure, (stats, summary, seeds)),
+                       (figures.other_scenarios_figure, (stats, seeds)),
+                       (figures.learning_curves_figure, (figures.RESULTS_DIR,))):
+        fig, crop = _drawn(monkeypatch, draw, *args, tmp_path)
+        assert crop == "tight"  # otherwise the legend and the axis labels are cut off
+        for ax in fig.axes:
+            assert ax.xaxis.label.get_fontfamily() == ["serif"] and not ax.spines["top"].get_visible()
+        plt.close(fig)

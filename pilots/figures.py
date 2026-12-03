@@ -65,6 +65,7 @@ def _style() -> None:
 def episode_figure(out: Path = FIGURES) -> dict:
     """One episode from S_0 = 0.3 K under the informed reference, the tuned stock rule,
     the tuned constant charge and no charge: the stock (top) and the charge (bottom)."""
+    _style()
     env = FisheryEnv(config=FisheryConfig(), population=TRAINING)
     cfg = env.config
     b = make_baselines(env)
@@ -177,7 +178,6 @@ def tables(out: Path = TABLES) -> None:
 
 
 def main() -> None:
-    _style()
     returns = episode_figure()
     print("episode figure, discounted returns:", {k: round(v, 2) for k, v in returns.items()})
     tables()

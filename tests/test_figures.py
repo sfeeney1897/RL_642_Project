@@ -7,7 +7,6 @@ from pilots import figures
 
 
 def test_the_episode_figure_and_tables_build(tmp_path):
-    figures._style()
     returns = figures.episode_figure(tmp_path)
     assert (tmp_path / "episode.pdf").is_file()
     assert returns["No charge"] < 0 < returns["Informed reference"]

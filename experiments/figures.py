@@ -18,15 +18,17 @@ It writes (each figure also as .png, to look at):
 The report needs \\usepackage{graphicx} and \\usepackage{booktabs}.
 
 Every number is the 200-step held-out evaluation unless --max-steps says otherwise (then
-the files get a _h<steps> suffix). Error bars are 95% two-way bootstrap intervals
-(experiments/stats.py); individual training seeds are drawn as small dots.
+the files get a _h<steps> suffix). Error bars are 95% two-way bootstrap intervals, and small
+dots are individual training seeds (both from experiments/stats.py).
 
 Style: Ahad's pilots/figures.py (the dataviz skill's reference palette, slots 1-4 in fixed
 order), so every figure in the report matches. The informed reference is a neutral
 dashed line, not a series color, because it's a reference, not a competitor.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
-OpenAI Codex made both horizons show their full intervals and added final-policy markers during the December 2 audit.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex made the main figure show its full intervals and added the
+final policies to the learning curves, and Claude Code made every figure set the style itself
+and read the training seeds from a saved file.
 """
 
 from __future__ import annotations
@@ -84,19 +86,10 @@ def _plain(s: str) -> str:
 # --- loading ---------------------------------------------------------------------------------
 
 
-def load(results_dir: Path, max_steps: int = 200):
-    tag = f"h{max_steps}"
-    stats = pd.read_csv(results_dir / f"stats_{tag}.csv")
-    summary = pd.read_csv(results_dir / f"eval_{tag}_summary.csv")
-    episodes_path = results_dir / f"eval_{tag}_episodes.csv.gz"
-    seed_means = None
-    if episodes_path.exists():
-        ep = pd.read_csv(episodes_path, usecols=["scenario", "controller", "train_seed", "discounted_return",
-                                                 "depleted"])
-        ep = ep[ep["train_seed"].notna()]
-        seed_means = ep.groupby(["scenario", "controller", "train_seed"]).agg(
-            ret=("discounted_return", "mean"), depleted=("depleted", "mean")).reset_index()
-    return stats, summary, seed_means
+def load(results_dir: Path, max_steps: int = 200) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """(stats, summary, seed means) of one evaluation."""
+    names = (f"stats_h{max_steps}", f"eval_h{max_steps}_summary", f"seed_means_h{max_steps}")
+    return tuple(pd.read_csv(results_dir / f"{name}.csv") for name in names)
 
 
 def _stat(stats: pd.DataFrame, scenario: str, quantity: str) -> pd.Series:
@@ -113,6 +106,12 @@ def _summ(summary: pd.DataFrame, scenario: str, controller: str) -> pd.Series:
 # --- figures ---------------------------------------------------------------------------------
 
 
+def _use_report_style() -> None:
+    """Every figure calls this first, so one drawn on its own still matches the rest."""
+    _style()
+    plt.rcParams.update({"grid.color": GRID, "axes.edgecolor": RULE})
+
+
 def _save(fig, out: Path, name: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     fig.savefig(out / f"{name}.pdf")
@@ -122,12 +121,17 @@ def _save(fig, out: Path, name: str) -> None:
 
 def fleet_shift_figure(stats, summary, seed_means, out: Path, suffix: str = "") -> None:
     """Return (left) and depletion (right) against the share of aggressive harvesters."""
+    _use_report_style()
     x = np.array(list(FLEET_SHIFT.values()), dtype=float)
     scen = list(FLEET_SHIFT)
     fig, (ax_r, ax_d) = plt.subplots(1, 2, figsize=(6.4, 2.7), gridspec_kw={"wspace": 0.32})
     offsets = {"recurrent_ppo": -1.6, "ppo": 1.6, "stock_rule": 0.0, "adaptive": 0.0}
 
     ref = [_stat(stats, s, "informed")["mean"] for s in scen]
+    shown = stats[stats["scenario"].isin(scen) & stats["quantity"].isin(COLORS)]
+    lo, hi = shown["ci_lo"].min(), max(shown["ci_hi"].max(), *ref)
+    pad = 0.06 * (hi - lo)
+    floor = lo - pad  # the axis holds every interval; a seed below it gets an arrow and its value
     ax_r.plot(x, ref, label=LABELS["informed"], zorder=2, **REFERENCE_STYLE)
     ax_d.plot(x, [100 * _summ(summary, s, "informed")["depletion_rate"] for s in scen],
               label=LABELS["informed"], zorder=2, **REFERENCE_STYLE)
@@ -141,18 +145,25 @@ def fleet_shift_figure(stats, summary, seed_means, out: Path, suffix: str = "") 
         dep = [100 * _summ(summary, s, c)["depletion_rate"] for s in scen]
         ax_d.plot(xs, dep, color=COLORS[c], label=LABELS[c], marker="o", markersize=4.5, zorder=4,
                   markeredgecolor="white", markeredgewidth=0.8)
-        if seed_means is not None and c in ("recurrent_ppo", "ppo"):
+        if c in ("recurrent_ppo", "ppo"):
             for xi, s in zip(xs, scen):
-                pts = seed_means[(seed_means["scenario"] == s) & (seed_means["controller"] == c)]["ret"]
+                pts = seed_means[(seed_means["scenario"] == s) & (seed_means["controller"] == c)]["return_mean"]
                 xd = xi + 1.2 * np.sign(offsets[c])
-                ax_r.scatter(np.full(len(pts), xd), pts, s=7, color=COLORS[c], alpha=0.55,
-                             linewidths=0, zorder=3)
+                inside = pts[pts >= floor]
+                ax_r.scatter(np.full(len(inside), xd), inside, s=7, color=COLORS[c], alpha=0.55, linewidths=0,
+                             zorder=3)
+                for v in pts[pts < floor]:
+                    label = f"seed at {v:.1f}".replace("-", "\N{MINUS SIGN}")  # as on the axis
+                    ax_r.scatter([xd], [floor + 0.2 * pad], marker="v", s=14, color=COLORS[c], linewidths=0,
+                                 zorder=5, clip_on=False)
+                    ax_r.text(xd - 2.6, floor + 0.15 * pad, label, fontsize=6.5, color=TEXT_2, ha="right",
+                              va="bottom")
     for ax in (ax_r, ax_d):
         ax.set_xticks(x, [f"{int(v)}%" for v in x])
         ax.set_xlim(17, 108)
         ax.set_xlabel("Aggressive harvesters (training: 25%)")
     ax_r.set_ylabel("Discounted return")
-    ax_r.margins(y=0.08)  # Include complete intervals and all available training seeds at either horizon.
+    ax_r.set_ylim(floor, hi + pad)
     ax_d.set_ylabel("Episodes depleted (%)")
     ax_d.set_ylim(bottom=-1)
     handles, labels = ax_r.get_legend_handles_labels()
@@ -164,6 +175,7 @@ def fleet_shift_figure(stats, summary, seed_means, out: Path, suffix: str = "") 
 
 def other_scenarios_figure(stats, seed_means, out: Path, suffix: str = "") -> None:
     """Return minus the informed reference's, per scenario, for the governors and the stock rule."""
+    _use_report_style()
     controllers = ("recurrent_ppo", "ppo", "stock_rule")
     fig, ax = plt.subplots(figsize=(5.6, 2.9))
     y0 = np.arange(len(OTHER))[::-1].astype(float)
@@ -175,11 +187,11 @@ def other_scenarios_figure(stats, seed_means, out: Path, suffix: str = "") -> No
         err = np.array([[r["mean"] - r["ci_lo"] for r in rows], [r["ci_hi"] - r["mean"] for r in rows]])
         ax.errorbar(m, y0 + dy[c], xerr=err, color=COLORS[c], label=LABELS[c], marker="o", markersize=4.5,
                     linestyle="none", elinewidth=1.0, zorder=4, markeredgecolor="white", markeredgewidth=0.8)
-        if seed_means is not None and c != "stock_rule":
+        if c != "stock_rule":
             ref = {s: _stat(stats, s, "informed")["mean"] for s in OTHER}
             for yi, s in zip(y0 + dy[c], OTHER):
                 pts = seed_means[(seed_means["scenario"] == s) & (seed_means["controller"] == c)]
-                ax.scatter(pts["ret"] - ref[s], np.full(len(pts), yi), s=7, color=COLORS[c], alpha=0.55,
+                ax.scatter(pts["return_mean"] - ref[s], np.full(len(pts), yi), s=7, color=COLORS[c], alpha=0.55,
                            linewidths=0, zorder=3)
     ax.set_yticks(y0, [_plain(SCENARIO_LABELS[s]) for s in OTHER])
     ax.grid(axis="y", visible=False)
@@ -191,7 +203,9 @@ def other_scenarios_figure(stats, seed_means, out: Path, suffix: str = "") -> No
 
 
 def learning_curves_figure(results_dir: Path, out: Path) -> None:
-    """Validation return of every saved policy of every seed; the picked checkpoints marked."""
+    """Validation return of every saved policy of every seed, with the picked one marked by a dot
+    and the final one by a cross."""
+    _use_report_style()
     refs = json.loads(BASELINES_JSON.read_text())["baselines"]
     fig, axes = plt.subplots(1, 2, figsize=(6.4, 2.6), sharey=True, gridspec_kw={"wspace": 0.08})
     for ax, algo in zip(axes, ("ppo", "recurrent_ppo")):
@@ -210,7 +224,7 @@ def learning_curves_figure(results_dir: Path, out: Path) -> None:
         ax.axhline(refs["stock_rule"]["return_mean"], color=SERIES[2], linewidth=1.0, zorder=2, label="Stock rule")
         ax.set_title(LABELS[algo], fontsize=9, color=TEXT)
         ax.set_xlabel("Env steps (millions)")
-        ax.set_xlim(left=0)
+        ax.set_xlim(0, 1.03 * table["steps"].max() / 1e6)
     axes[0].set_ylabel("Validation return")
     axes[0].legend(loc="lower right", handlelength=1.6, title="On the same validation seeds",
                    title_fontsize=7.5)
@@ -345,8 +359,6 @@ def rl_tuning_table(out: Path, tuning_dir: Path = TUNING) -> None:
 
 def make_all(results_dir: Path = RESULTS_DIR, max_steps: int = 200, figures: Path = FIGURES,
              tables: Path = TABLES, tuning_dir: Path = TUNING) -> None:
-    _style()
-    plt.rcParams.update({"grid.color": GRID, "axes.edgecolor": RULE})
     stats, summary, seed_means = load(results_dir, max_steps)
     tag = f"h{max_steps}"
     suffix = "" if max_steps == 200 else f"_{tag}"
