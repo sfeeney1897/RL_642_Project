@@ -36,7 +36,7 @@ This track is the critical path: the real experiments can't start until the simu
 - [x] **Mon Nov 30** (moved from Sun Nov 29) · **Evaluation scenarios.** Shifted populations, healthy and depleted starting stock, noisy responses (σ = 0.02), and aggressive entry. In the aggressive-entry scenario, at step 100 each harvester leaves with probability 0.5, and every newcomer is aggressive (`change_population`). Built on Nov 25 on `ahad-baselines`: `fishery/scenarios.py` (`make_env(name)`, 9 scenarios, including `recruitment_shocks`, which adds Reed-style random regrowth to test realism). The feasibility check found recovery feasible in all of them (`pilots/results/scenarios.json`). It reached `main` through Sean's PR #4 on Mon Nov 30.
 - [ ] *If time allows:* the DP reference, and sensitivity sweeps over ε, r, S₀, c, λ, S_crit and the linear-benefit variant.
 
-**Report sections** (draft by Wed Dec 2). The report is `report/main.tex`, with one file per section in `report/sections/` (set up Tue Dec 1). The top of each file says what goes in it, and the survey's text is already in the sections it covered.
+**Report sections** (Codex drafted or revised the four sections and the appendix on December 2. Sean reviews these drafts and both authors verify the AI-use disclosure before submission.). The report is `report/main.tex`, with one file per section in `report/sections/` (set up Tue Dec 1). The top of each file says what goes in it, and the survey's text is already in the sections it covered.
 
 - [x] Introduction and motivation (`intro.tex`). Claude Code drafted it on Dec 1, and added the sources on changing fleets on Dec 2.
 - [x] Related work, condensed from the literature survey (`related_work.tex`). Claude Code did it on Dec 2. It runs about two and a half pages, and it ties our method to the course readings (Sutton and Barto, TRPO, PPO, SAC).
@@ -76,9 +76,9 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 - In-distribution, every controller that reads the stock is close: RecurrentPPO 8.76, PPO 8.74, stock rule 8.70, informed reference 8.82.
 - Under the fleet shifts, RecurrentPPO clearly beats PPO (100% aggressive: +5.75, 95% CI [+0.97, +12.82]). PPO's generalization depends on the seed: seed 1 falls to −12.4 there and depletes 48% of episodes.
 - RecurrentPPO against the tuned stock rule: clearly ahead with recruitment shocks (+0.15 [+0.13, +0.18]) and aggressive entry, but at 100% aggressive the lead (+0.41 [−0.10, +0.77]) is not clear once seed variation counts. The report's main claim needs agreeing on.
-- The 400-step pass gives the same ranking and depletion rates.
+- The all-aggressive ordering and selected-governor depletion rates persist at 400 steps. Nine controller/scenario depletion rates rise, including adaptive feedback under recruitment shocks (8.0% to 14.4%).
 
-**Report sections** (draft by Wed Dec 2)
+**Report sections** (Codex drafted or revised the four sections and the appendix on December 2. Sean reviews these drafts and both authors verify the AI-use disclosure before submission.)
 
 - [ ] Methods: the two governors, observation design, training setup (`methods.tex`)
 - [ ] Experimental setup and evaluation protocol (`setup.tex`)
