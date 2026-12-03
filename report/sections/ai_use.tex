@@ -44,14 +44,16 @@ files. It also drafted our design notes, the README and the video's script,
 built the video's slides, and helped edit the rest of the text.
 
 \paragraph{Review.} On December 2, at Ahad's request, OpenAI
-Codex~\cite{openai2026codex}, another AI coding assistant, reviewed the project.
-It changed how our statistics compare a governor's selected and final policies,
-which share a training seed, and made the main training script check a finished
-run's settings before reusing it, with tests for both. It also found
+Codex~\cite{openai2026codex}, another AI coding assistant, reviewed the project
+twice. It changed how our statistics compare a governor's selected and final
+policies, which share a training seed, and made the main training script check a
+finished run's settings before reusing it, with tests for both. It also found
 one of our sources~\cite{ward1994entry}, and statements in the report, the
-video's script and the slides that were wrong or too strong. Claude Code checked
-these points against the simulator and our result files, and made the
-corrections.
+video's script and the slides that were wrong or too strong. In its second
+review, it found that the tuning script could reuse a score made with other
+settings, that a rerun credited a reused model to newer code, and that a table
+cut off half steps. Claude Code checked all of these points against the
+simulator, the code and our result files, and made the corrections.
 
 We reviewed and tested all of it and can explain any part of it, and every
 number in this report comes from runs that we performed.
