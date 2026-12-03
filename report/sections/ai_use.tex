@@ -1,30 +1,12 @@
-% ============================================================================
-% AI use and code attribution               Owner: both   Due: Thu Dec 3
-% --------------------------------------------------------------------------
-% Course rules (the syllabus's "AI Statement" and course_context.txt):
-%   - Disclose every AI use: the tool and the purpose. Cite AI material that
-%     informed the work in the text and in the reference list
-%     (anthropic2026claudecode in sample.bib).
-%   - Attribute all borrowed code. The modules' docstrings record what Claude
-%     Code wrote; no code is copied from elsewhere (checked Dec 1: no "adapted
-%     from" comments). SB3, sb3-contrib and Gymnasium are used as libraries,
-%     unmodified.
-% Checked Dec 2 (Claude): the simulator paragraph against git history. Ahad's
-%   own commits are 02e3a26 (requests, catch_and_allocate, regrowth,
-%   reward_terms), 2eec5ff (sample_population), 3b53a15 (_init_history, step),
-%   3b3d3d1 (the fleet-change schedule) and 0ad02a1 (the informed reference's
-%   methods). The README's "AI assistance" section says the same things, so
-%   change both together. Codex's own commits are 31e445b to 1d376a2, on the branch
-%   ahad-writing. They also hold its drafts of Sean's sections, which aren't used
-%   here.
-% ============================================================================
+% Authors: Ahad and Sean. Each author verifies the attribution before submission.
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
 
-\todo{Sean: check what this says about the learning track and your sections, and if you use Codex's drafts of your sections, say so here. Both: make sure we have reviewed all of it and can explain any part, as it says below. Then delete this marker.}
 We used Claude Code~\cite{anthropic2026claudecode}, an AI coding assistant, on
-both tracks of this project, as the course's AI policy allows, and we disclose
-it here.
+both tracks. The course project permits AI assistance with code and writing and
+requires the authors to validate what they submit and cite AI material that
+informed it. The course policy is available at
+\url{https://people.engr.tamu.edu/guni/csce642/policies.html}.
 
 \paragraph{Code.} On the simulator track, Claude Code scaffolded the
 environment, the informed reference and their tests. Ahad then wrote the
@@ -45,7 +27,7 @@ built the video's slides, and helped edit the rest of the text.
 
 \paragraph{Review.} On December 2, at Ahad's request, OpenAI
 Codex~\cite{openai2026codex}, another AI coding assistant, reviewed the project
-twice. It changed how our statistics compare a governor's selected and final
+in two earlier passes. It changed how our statistics compare a governor's selected and final
 policies, which share a training seed, and made the main training script check a
 finished run's settings before reusing it, with tests for both. It also found
 one of our sources~\cite{ward1994entry}, and statements in the report, the
@@ -55,8 +37,18 @@ settings, that a rerun credited a reused model to newer code, and that a table
 cut off half steps. Claude Code checked all of these points against the
 simulator, the code and our result files, and made the corrections.
 
-We reviewed and tested all of it and can explain any part of it, and every
-number in this report comes from runs that we performed.
+\paragraph{Repository audit and revisions.} At Ahad's request, OpenAI
+Codex~\cite{openai2026codex} audited the December 2 main branch. It drafted or
+revised the learned-governor methods, experimental setup, RL tuning, results
+and appendix using our saved run records. It corrected the description of the
+depleted starts, the comparison of horizons and the interpretation of memory.
+It revised the tuning cache, evaluation output protection, checkpoint
+tie-breaking, simulator input checks and figure code, and wrote regression tests.
+It ran the test suite and quick-start example, checked the tables and slides
+against our saved results, and independently replayed the non-learning controllers.
+The reported five-seed learned-policy results and their published intervals come
+from our original runs. The audit used their published summaries and did not
+repeat the full training runs or reconstruct missing paired intervals.
 
 \paragraph{Libraries.} Our learning code calls
 Stable-Baselines3~\cite{raffin2021sb3}, its

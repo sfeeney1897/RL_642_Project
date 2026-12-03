@@ -1,21 +1,19 @@
-% ============================================================================
-% How parameters were chosen: RL            Owner: Sean   Draft due: Wed Dec 2
-% --------------------------------------------------------------------------
-% Sources: tuning/tune.py, tuning/results/, report/tables/rl_tuning.tex.
-%   - 8 trials per algorithm, one change at a time from SB3's defaults, scored
-%     on validation seeds 10,100-10,299.
-%   - PPO: 2 seeds x 1M steps each; the defaults won (8.70).
-%   - RecurrentPPO: cut to 1 seed x 300k steps to fit the compute (Sean's call);
-%     learning rate 1e-4 won (8.59, against 6.12 for the default). The main
-%     runs then went to 1M steps. Every RecurrentPPO seed peaked between 400k
-%     and 600k steps and swung afterwards; seed 2's final policy scores 2.05 on
-%     validation (Figure~\ref{fig:learning-curves}, checkpoints_recurrent_ppo.csv).
-%   - The facts above were checked against the code and results (Claude, Dec 1).
-% ============================================================================
+% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
 \subsection{RL Hyperparameters}
 \label{sec:params-rl}
 
-\todo{Write from the list at the top of this file.}
+We tried eight settings for each algorithm, including the default. Each alternative changed
+one factor. We kept the default unless the leading alternative beat it by more than two
+paired episode standard errors. We used $\gamma_G=0.99$ throughout, as specified in the
+proposal. The rollout sizes retained from the library defaults were 2{,}048 steps for PPO
+and 128 for RecurrentPPO. Both kept GAE $\lambda=0.95$ and a zero entropy coefficient.
+Table~\ref{tab:rl-tuning} gives the trials and their mean discounted returns on the same 200
+training-mix validation episodes. For feedforward PPO, two seeds per trial trained for one
+million steps. The default scored 8.70 and was retained. Recurrent training cost more, so
+its sweep used one seed and 300{,}000 steps per trial. A learning rate of $10^{-4}$ scored
+8.59, compared with 6.12 for the recurrent default. We carried that rate into the five main
+recurrent runs. The smaller search budget makes the recurrent tuning ranking more sensitive
+to its single seed.
 
 \begin{table}[htbp]
   \centering

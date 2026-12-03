@@ -64,9 +64,9 @@ there.
 Our proposal expected feedforward PPO to suffice for simple deterministic
 responses, and memory to help under noisy responses or changing populations. The
 results support part of that. PPO did suffice on the training mix, where the
-recurrent governor's lead is only 0.02 $[-0.02, +0.06]$. But memory made no clear
-difference with demand noise, where the lead is 0.03 $[-0.02, +0.07]$, or when the
-fleet changed within an episode, where it is $-0.03$ $[-0.09, +0.02]$. It helped
+recurrent governor's lead is only 0.02 $[-0.02, +0.06]$. The recurrent configuration had an uncertain
+lead with demand noise, where the difference is 0.03 $[-0.02, +0.07]$, and after
+aggressive entry, where it is $-0.03$ $[-0.09, +0.02]$. Its clearest advantage came
 when the fleet was far from the training mix from the start, most of all with
 all-aggressive fleets ($+5.75$ $[+0.97, +12.82]$), and in two conditions we had
 not predicted:

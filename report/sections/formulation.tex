@@ -6,7 +6,7 @@
 % built. Every value matches fishery/config.py and fishery/populations.py on
 % main (882b02e). The feasibility numbers come from
 % pilots/results/scenarios.json. Ahad reviews it. Before submitting, rerun
-% `pytest -q` and update the test count in the last paragraph (301 on Dec 2).
+% `pytest -q` and update the test count in the last paragraph (308 on Dec 2).
 % Covered elsewhere on purpose: how each value was chosen (Section~\ref{sec:params}),
 % the evaluation scenarios (Section~\ref{sec:setup}), and the baselines
 % (Section~\ref{sec:baselines}).
@@ -90,7 +90,8 @@ in the water after each catch, which is where the stock regrows fastest.
 
 The environment's state is the current stock $S_t$ and the parameters
 $(a_i, b_i)$ of the harvesters in the fishery, which are drawn at the start of
-each episode. The governor never sees the harvester parameters, so it
+each episode. In the aggressive-entry scenario, the simulator also tracks the current
+step and the replacements scheduled for step 100. The governor never sees the harvester parameters, so it
 faces a partially observable Markov decision process
 (POMDP)~\cite{sutton2018rl,ni2022recurrent}. It observes
 \[
@@ -116,8 +117,8 @@ many of the first $k$ steps have passed, which the recurrent governor can also
 infer, because its memory is reset at the start of every episode.
 
 Responses are deterministic in training, so a few steps of catches and charges
-can reveal much of the fleet's aggregate response. Whether learned memory adds
-anything beyond a fixed history is what our two governors test.
+can reveal much of the fleet's aggregate response. The two governors compare a fixed history with a recurrent architecture. Both the
+inputs and the model differ across these configurations.
 
 \subsection{Action Space}
 
@@ -274,4 +275,4 @@ We also checked that every evaluation scenario allows both outcomes. On 200
 preview episodes per scenario (seeds 10{,}300--10{,}499), no charge depleted
 the stock in every episode. Holding the full charge from $S_0 = 0.2K$ brought
 the stock back to at least $K/2$ for 10 consecutive steps in every episode.
-So recovery is feasible in all of them, including the all-aggressive fleet. Our test suite has 301 tests, and all pass.
+So recovery is feasible in all of them, including the all-aggressive fleet. Our test suite has 308 tests, and all pass.

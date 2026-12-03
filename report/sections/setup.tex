@@ -1,98 +1,45 @@
-% ============================================================================
-% Experimental setup and evaluation         Owner: Sean   Draft due: Wed Dec 2
-% --------------------------------------------------------------------------
-% Starts from the survey's "Main Experiments and Evaluation" and "Stretch Goal"
-% (Nov 9). Sources: experiments/evaluate.py, experiments/stats.py,
-% evaluation/metrics.py, docs/design/baselines-and-scenarios.md (scenario table).
-%   - The 9 scenarios, one factor at a time: training mix; 50/75/100% aggressive;
-%     healthy start S_0 ~ U[0.8K, K]; depleted start S_0 ~ U[0.1K, 0.2K] (below
-%     the training range); demand noise sigma = 0.02; recruitment shocks (log-sd
-%     0.2); aggressive entry (at step 100 each harvester leaves w.p. 0.5 and every
-%     newcomer is aggressive). Recovery is feasible in all of them
-%     (pilots/results/scenarios.json).
-%   - Every controller plays the same 500 held-out episodes (seeds
-%     100,000-100,499), deterministic actions, 200 steps. A 400-step pass checks
-%     for delayed depletion (Appendix~\ref{app:h400}).
-%   - Metrics as in the survey text below. The Gini is per harvester slot (say
-%     so); non-recoveries are counted, not dropped. Recovery is computed for
-%     every episode, not only depleted starts. Zero-catch episodes happen only
-%     under the constant charge (81 of 500 on the training mix, since
-%     tau = 1.45 is above every ordinary harvester's shut-off charge); the
-%     survey promised to report them separately.
-%   - The facts above were checked against the code and results (Claude, Dec 1).
-%   - Statistics: crossed design (training seeds x episodes): seed SE, paired
-%     episode SE, 95% two-way bootstrap CI (10,000 replicates). With 5 seeds the
-%     seed part is rough; say so.
-%   - The stretch goal became the aggressive-entry scenario; training has no
-%     fleet changes.
-% ============================================================================
+% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
 \section{Experimental Setup}
 \label{sec:setup}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+Training sampled a new fleet at each reset. Each of its eight slots independently drew an
+aggressive harvester with probability 0.25. The fleet then stayed fixed, the simulator added
+no demand or recruitment noise, and the initial stock was uniform on $[0.2K,K]$.
 
-During training, we will resample populations each episode
-and randomize initial stock, initially using
-\[
-    S_0\sim\mathcal{U}[0.2K,K].
-\]
-This exposes the governor to healthy and depleted conditions
-before evaluating population shifts.
+We evaluated each frozen controller in nine scenarios. The four fleet mixes used
+aggressive-harvester probabilities of 0.25 (training mix), 0.50, 0.75 and 1.00. Two varied
+the initial stock: healthy starts sampled $[0.8K,K]$, and depleted starts sampled
+$[0.1K,0.2K]$, below the training range except at its boundary. The remaining scenarios
+separately introduced demand noise ($\sigma=0.02$), mean-one recruitment shocks (log
+standard deviation 0.2) and aggressive entry. Other settings stayed at their training
+values. We tested 200-step and 400-step horizons on episode seeds 100{,}000--100{,}499.
+Within each scenario, every controller and every training seed saw the same episode seeds.
 
-Frozen governor policies will be evaluated on:
-\begin{enumerate}
-    \item New populations from the training distribution.
-    \item Populations with a larger proportion of aggressive
-    or less responsive harvesters.
-    \item Both healthy and depleted initial stocks within
-    the training range.
-    \item Noisy-response conditions, with matched tests
-    across controllers.
-\end{enumerate}
+\paragraph{Metrics.}
+The main outcome was the discounted sum of the governor's rewards ($\gamma=0.99$). An
+episode counted as depleted if its post-growth stock fell below $0.1K$ after any action. We
+also measured cumulative intervention cost, total harvest and the Gini coefficient of
+cumulative harvest across the eight slots. When a newcomer takes a slot, its catch
+contributes to that slot's total. Zero-catch episodes are flagged separately because their
+Gini is undefined. Recovery time was the first stock observation at or above $K/2$ starting
+a run of ten consecutive such observations. We report the share recovering and summarize
+recovery time among those that recovered.
 
-We will vary population composition, initial stock, and noise
-separately where possible to distinguish their effects.
+\paragraph{Uncertainty.}
+We averaged held-out returns within each training seed and then across seeds. For return
+differences, we paired controllers by episode. We report separate standard errors across
+training seeds and across episodes, their root-sum-square total, and 95\% percentile
+intervals from 10{,}000 bootstrap replicates. Each replicate resamples episode IDs jointly
+across compared policies. The published between-algorithm intervals resample the two sets of
+fitted policies separately. The algorithms used the same five numeric seeds for simulator
+resets, so a bootstrap that also pairs those training worlds would be a useful sensitivity
+check. A selected and a final policy from the same run share a training seed and must be
+resampled together. These intervals describe each comparison separately. Five training seeds
+give limited precision when policies differ widely across runs.
 
-The main metrics will be:
-\begin{itemize}
-    \item \textbf{Discounted collective return:} measured over
-    a common evaluation horizon, with longer rollouts used
-    to check for delayed depletion.
-    \item \textbf{Episode depletion rate:} the fraction of
-    episodes with any stock below $S_{\mathrm{crit}}$.
-    \item \textbf{Intervention cost:} cumulative
-    $c\tau_t/\tau_{\max}$.
-    \item \textbf{Recovery time:} for depleted starts, the
-    first step at which stock reaches $K/2$ and remains
-    above that threshold for ten consecutive steps.
-    \item \textbf{Harvest inequality:} the Gini coefficient
-    of cumulative harvest across agents, alongside total
-    harvest. Zero-total-harvest episodes will be reported
-    separately.
-\end{itemize}
-
-Episodes that fail to recover will be reported as
-non-recoveries rather than omitted from recovery statistics.
-We will initially target five independent training seeds,
-use held-out evaluation episodes, and report uncertainty
-while distinguishing training-seed variation from
-episode variation.
-
-The main test is whether learned regulation improves upon
-tuned adaptive rules and whether any improvement persists
-under unfamiliar populations. We will not assume that RL
-must outperform these baselines.
-
-\subsection{Aggressive Entry: Our Stretch Goal}
+\subsection{Aggressive Entry}
 \label{sec:stretch}
-
-Our primary stretch goal is an unannounced population change
-during an episode. We will replace several harvesters with
-more aggressive or less responsive agents and measure
-the governor's adjustment, welfare loss, and depletion risk.
-
-A separate possible extension is a bank of pretrained
-harvesters with different discount factors. Simultaneous
-learning by governor and harvesters, strategic evasion,
-and comparisons across multiple governance institutions
-remain outside the initial scope.
+At step 100 each fleet slot independently received a replacement with probability 0.5. All
+newcomers were aggressive and stayed for the rest of the episode. The governor received no
+signal identifying the change. Comparing a reference that can read the new fleet with one
+that retains the initial fleet measures the cost of ignoring turnover.

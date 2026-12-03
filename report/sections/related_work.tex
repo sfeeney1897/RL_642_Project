@@ -166,7 +166,8 @@ POMDP algorithms when it is implemented with care. They recommend separate
 recurrent networks for the actor and the critic, a context length tuned to the
 task, and off-policy learners such as TD3 or SAC~\cite{haarnoja2018sac}, and
 they find on-policy recurrent methods generally weaker. We use PPO for both
-governors anyway, so that memory is the main difference between them. We did
+governors, which gives them a common policy-optimization objective. Their input
+histories, network structures and tuning budgets differ. We did
 follow two of their lessons: the actor and critic of our recurrent governor have
 separate LSTMs, the default in the implementation we
 use~\cite{sb3contrib_recurrentppo}, and we tuned its hyperparameters separately
