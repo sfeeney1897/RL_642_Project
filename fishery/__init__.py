@@ -2,6 +2,8 @@
 self-interested harvesters, where the agent sets a per-unit extraction charge.
 
 Spec: report/lit_survey.tex ("Problem Formulation"). Design: docs/design/fishery-env.md.
+
+Scaffolded by Claude Code.
 """
 
 import gymnasium
