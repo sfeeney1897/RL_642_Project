@@ -4,7 +4,8 @@
 % Course rules (the syllabus's "AI Statement" and course_context.txt):
 %   - Disclose every AI use: the tool and the purpose. Cite AI material that
 %     informed the work in the text and in the reference list
-%     (anthropic2026claudecode and openai2026codex in sample.bib).
+%     (anthropic2026claudecode, openai2026codex and radford2023whisper in
+%     sample.bib).
 %   - Attribute all borrowed code. The modules' docstrings record what Claude
 %     Code and Codex wrote; no code is copied from elsewhere (checked Dec 1: no
 %     "adapted from" comments). SB3, sb3-contrib and Gymnasium are used as
@@ -44,8 +45,16 @@ abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
 code and our result files. Codex drafted Sections~\ref{sec:methods}, \ref{sec:setup},
 \ref{sec:params-rl} and~\ref{sec:results} and Appendix~\ref{app:h400} from our
 result files, and Claude Code corrected and completed those drafts. Claude Code
-also drafted our design notes, the README and the video's script, built the
-video's slides, and helped edit the rest of the text.
+also drafted our design notes and the README, and helped edit the rest of the text.
+
+\paragraph{Video.} Claude Code drafted the video's script and built its slides. It
+rewrote both on December~3, after the review described below. Ahad recorded the
+first part in their own words, and Claude Code then matched the script to it.
+Claude Code also edited our recordings: it transcribed them with the Whisper
+speech-recognition model~\cite{radford2023whisper} to find the cuts, took out
+mistakes and long pauses, removed the background noise with macOS's voice
+isolation, and laid the sound over the slides. The voices are our own, not
+generated.
 
 \paragraph{Review.} On December~2, at Ahad's request, Codex reviewed the code, the
 report, the video's script and the slides in four rounds. It changed how our
