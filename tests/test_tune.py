@@ -4,7 +4,7 @@ step budgets (this checks the plumbing and the choosing rule, not learning).
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the ones about the main runs' configuration, the
 saved choice that must survive an empty or partial search, and the final policy's ties, and
-Claude Code added those about reusing finished runs.
+Claude Code added those about reusing finished runs. Codex also tested explicitly narrowing the requested search.
 """
 
 from __future__ import annotations
@@ -402,6 +402,29 @@ def test_partial_selection_records_completed_seeds_and_preserves_existing_result
     with pytest.raises(ValueError, match="3 of 4 runs are missing"):
         _tiny_tune(tmp_path, train_seeds=[5, 6], results_dir=output, select_only=True)
     assert before == {p.name: p.read_bytes() for p in output.iterdir()}
+
+
+@pytest.mark.parametrize("subset, legacy, select_only", [
+    ("trials", True, True),
+    ("seeds", False, False),
+])
+def test_smaller_search_cannot_replace_a_larger_choice(tmp_path, subset, legacy, select_only):
+    _tiny_tune(tmp_path, seeds=(5, 6))
+    results = tmp_path / "results"
+    if legacy:
+        path = results / "ppo_chosen.json"
+        choice = json.loads(path.read_text())
+        del choice["completed_seeds_by_trial"]  # the original published record uses train_seeds
+        path.write_text(json.dumps(choice))
+
+    before = {p.name: p.read_bytes() for p in results.iterdir()}
+    request = {"seeds": (5, 6), "trials": make_trials("ppo", {})} if subset == "trials" else {"seeds": (5,)}
+    with pytest.raises(ValueError, match="omits a saved trial or training seed"):
+        _tiny_tune(tmp_path, select_only=select_only, **request)
+    assert before == {p.name: p.read_bytes() for p in results.iterdir()}
+
+    choice = _tiny_tune(tmp_path, results_dir=tmp_path / "subset", select_only=True, **request)
+    assert choice["n_training_runs"] == 2
 
 
 def test_final_wins_tie_at_same_recorded_step():
