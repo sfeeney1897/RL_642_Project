@@ -23,9 +23,12 @@ Outputs, in experiments/results/:
     checkpoints_<algo>.csv    one row per (seed, policy): steps, mean return, SE, depletion
     checkpoints_<algo>.json   the rule, the seeds, and each seed's pick next to its final policy
 
+If these were made on other validation episodes, or from policies that aren't all in runs/ now,
+the command stops before it scores anything: give it its own --results-dir.
+
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex made the final policy win a tie with a checkpoint from the
-same step.
+same step, and Claude Code added the check on the saved choice.
 """
 
 from __future__ import annotations
@@ -43,7 +46,7 @@ import pandas as pd
 
 from experiments.main_runs import RESULTS_DIR, RUNS_ROOT
 from training.parallel import run_jobs
-from training.train import _git_commit, load_run, make_env_for_run, read_run_config
+from training.train import _git_commit, check_saved_record, load_run, make_env_for_run, read_run_config
 from tuning.tune import VALIDATION_SEEDS, _checkpoint_steps, _returns
 
 FINAL = "final"  # the run's model.zip
@@ -93,8 +96,15 @@ def select_checkpoints(
     if not run_dirs:
         raise FileNotFoundError(f"no finished runs under {Path(runs_root) / algo}")
     val_seeds = [int(s) for s in val_seeds]
+    n = len(val_seeds)
+    val_range = f"{min(val_seeds)}-{max(val_seeds)} ({n} episodes)"
     jobs = [dict(run_dir=str(d), name=name, steps=steps, val_seeds=val_seeds)
             for d in run_dirs for name, steps in policies(d)]
+    results_dir = Path(results_dir)
+    table_path, record_path = results_dir / f"checkpoints_{algo}.csv", results_dir / f"checkpoints_{algo}.json"
+    check_saved_record(
+        record_path, {"val_seeds": val_range}, [(Path(j["run_dir"]).name, j["name"]) for j in jobs],
+        lambda saved: pd.read_csv(table_path)[["run_dir", "policy"]].itertuples(index=False, name=None), "policies")
 
     def progress(job, result):
         status = f"FAILED: {result!r}" if isinstance(result, Exception) else f"{np.mean(result['returns']):.3f}"
@@ -105,7 +115,6 @@ def select_checkpoints(
     if failed:
         raise RuntimeError(f"scoring failed for {failed}")
 
-    n = len(val_seeds)
     table = pd.DataFrame([{
         "seed": int(read_run_config(j["run_dir"])["seed"]), "run_dir": Path(j["run_dir"]).name,
         "policy": r["policy"], "steps": r["steps"],
@@ -126,9 +135,8 @@ def select_checkpoints(
             "final_return_mean": final["return_mean"], "final_depletion_rate": final["depletion_rate"],
         })
 
-    results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
-    table.to_csv(results_dir / f"checkpoints_{algo}.csv", index=False)
+    table.to_csv(table_path, index=False)
     record = {
         "created": datetime.now().isoformat(timespec="seconds"),
         "command": command,
@@ -138,11 +146,11 @@ def select_checkpoints(
                 "model) with the best mean discounted return (gamma 0.99) on the validation seeds, "
                 "deterministic, training mix; ties go to the later policy",
         "decided": "2026-11-29, after the main runs; the plan had been to evaluate the final policies",
-        "val_seeds": f"{min(val_seeds)}-{max(val_seeds)} ({n} episodes)",
+        "val_seeds": val_range,
         "n_policies_scored": len(table),
         "picks": picks,
     }
-    (results_dir / f"checkpoints_{algo}.json").write_text(json.dumps(record, indent=2))
+    record_path.write_text(json.dumps(record, indent=2))
     return record
 
 

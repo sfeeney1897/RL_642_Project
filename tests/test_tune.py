@@ -3,8 +3,8 @@ step budgets (this checks the plumbing and the choosing rule, not learning).
 
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the ones about the main runs' configuration, the
-saved choice that must survive an empty or partial search, and the final policy's ties, and
-Claude Code added those about reusing finished runs.
+saved choice that must survive an empty, partial or smaller search, and the final policy's ties,
+and Claude Code added those about reusing finished runs and the other saved records.
 """
 
 from __future__ import annotations
@@ -16,12 +16,14 @@ import pandas as pd
 import pytest
 
 import experiments.main_runs as main_runs_mod
+import experiments.select_checkpoints as select_mod
 import training.train as train_mod
 import tuning.tune as tune_mod
 from experiments.main_runs import main as main_runs_cli
 from experiments.main_runs import main_runs
+from experiments.select_checkpoints import select_checkpoints
 from training.parallel import run_jobs
-from training.train import read_run_config
+from training.train import REPO_ROOT, check_saved_record, read_run_config
 from tuning.tune import SEARCH_SPACE, Trial, choose, make_trials, summarize, tune
 
 TINY_PPO = {"n_steps": 64, "batch_size": 32, "n_epochs": 1}
@@ -344,14 +346,17 @@ def test_main_runs_checks_configuration_and_legacy_checkpoints(tmp_path):
     del config["checkpoint_freq"]
     config_path.write_text(json.dumps(config))
     main_runs("ppo", TINY_PPO, **args)
-    manifest = tmp_path / "results" / "main_runs_ppo.json"
-    before = manifest.read_bytes()
-    for override, field in [({"timesteps": 64}, "total_timesteps"), ({"checkpoint_freq": 32}, "checkpoint files")]:
-        with pytest.raises(RuntimeError, match=field):
-            main_runs("ppo", TINY_PPO, **{**args, **override})
+    before = (tmp_path / "results" / "main_runs_ppo.json").read_bytes()
+    with pytest.raises(RuntimeError, match="checkpoint files"):
+        main_runs("ppo", TINY_PPO, **{**args, "checkpoint_freq": 32})
+    assert (tmp_path / "results" / "main_runs_ppo.json").read_bytes() == before
+    args["results_dir"] = tmp_path / "other_results"  # so that only the finished run is in the way
+    with pytest.raises(RuntimeError, match="total_timesteps"):
+        main_runs("ppo", TINY_PPO, **{**args, "timesteps": 64})
+    # That failed attempt left a record with no finished runs, which may be replaced.
+    assert json.loads((args["results_dir"] / "main_runs_ppo.json").read_text())["runs"] == []
     with pytest.raises(RuntimeError, match="hparams"):
         main_runs("ppo", {**TINY_PPO, "gamma": 0.9}, **args)
-    assert manifest.read_bytes() == before
 
 
 def _save_as_before_dec_2(run_dir):
@@ -404,7 +409,116 @@ def test_partial_selection_records_completed_seeds_and_preserves_existing_result
     assert before == {p.name: p.read_bytes() for p in output.iterdir()}
 
 
+@pytest.mark.parametrize("subset, legacy, select_only", [
+    ("trials", True, True),
+    ("seeds", False, False),
+])
+def test_smaller_search_cannot_replace_a_larger_choice(tmp_path, subset, legacy, select_only):
+    _tiny_tune(tmp_path, seeds=(5, 6))
+    results = tmp_path / "results"
+    if legacy:
+        path = results / "ppo_chosen.json"
+        choice = json.loads(path.read_text())
+        del choice["completed_seeds_by_trial"]  # the original published record uses train_seeds
+        path.write_text(json.dumps(choice))
+
+    before = {p.name: p.read_bytes() for p in results.iterdir()}
+    request = {"seeds": (5, 6), "trials": make_trials("ppo", {})} if subset == "trials" else {"seeds": (5,)}
+    with pytest.raises(ValueError, match="leaves out 2 of its 4 runs"):
+        _tiny_tune(tmp_path, select_only=select_only, **request)
+    assert before == {p.name: p.read_bytes() for p in results.iterdir()}
+
+    choice = _tiny_tune(tmp_path, results_dir=tmp_path / "subset", select_only=True, **request)
+    assert choice["n_training_runs"] == 2
+
+
 def test_final_wins_tie_at_same_recorded_step():
     from experiments.select_checkpoints import pick
     rows = pd.DataFrame({"policy": ["model_128_steps", "final"], "steps": [128, 128], "return_mean": [8.5, 8.5]})
     assert pick(rows)["policy"] == "final"
+
+
+# --- saved records ---------------------------------------------------------------------------
+
+
+def _files(folder):
+    return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_a_record_may_be_replaced_by_the_same_runs_or_more(tmp_path):
+    path = tmp_path / "record.json"
+    settings = {"timesteps": 64, "hparams": {"net_arch": (8, 8)}}
+    check_saved_record(path, settings, [0], lambda saved: saved["runs"])  # nothing is saved yet
+    path.write_text(json.dumps({**settings, "runs": [0, 1]}))  # JSON has no tuples, so it saves a list
+    check_saved_record(path, settings, [0, 1], lambda saved: saved["runs"])
+    check_saved_record(path, settings, [2, 1, 0], lambda saved: saved["runs"])
+    with pytest.raises(ValueError, match="leaves out 1 of its 2 runs"):
+        check_saved_record(path, settings, [1, 2], lambda saved: saved["runs"])
+
+
+def test_a_search_with_other_settings_cannot_replace_a_saved_one(tmp_path, monkeypatch):
+    """As in a fresh clone, which has the saved results but not the runs behind them."""
+    _tiny_tune(tmp_path)
+    before = _files(tmp_path / "results")
+    monkeypatch.setattr(tune_mod, "run_jobs", lambda *args, **kwargs: pytest.fail("it started to train"))
+    for change, why in (({"timesteps": 64}, "timesteps 128, not 64"), ({"curve_episodes": 1}, "curve_episodes 2, not 1"),
+                        ({"val_seeds": range(10_100, 10_102)}, r"val_seeds .*\(3 episodes, .*, not .*\(2 episodes"),
+                        ({"base_hparams": {**TINY_PPO, "gamma": 0.9}}, "base_hparams")):
+        with pytest.raises(ValueError, match=why):
+            _tiny_tune(tmp_path, out_root=tmp_path / "no_runs", **change)
+    assert _files(tmp_path / "results") == before
+
+
+def test_other_main_runs_cannot_replace_the_saved_record(tmp_path, monkeypatch):
+    args = dict(seeds=[0, 1], timesteps=64, workers=1, results_dir=tmp_path / "results", checkpoint_freq=64)
+    main_runs("ppo", TINY_PPO, out_root=tmp_path / "runs", **args)
+    before = _files(tmp_path / "results")
+    monkeypatch.setattr(main_runs_mod, "run_jobs", lambda *args, **kwargs: pytest.fail("it started to train"))
+    for hparams, change, why in ((TINY_PPO, {"seeds": [0]}, "leaves out 1 of its 2 runs"),
+                                 (TINY_PPO, {"timesteps": 128}, "timesteps 64, not 128"),
+                                 ({**TINY_PPO, "gamma": 0.9}, {}, "hparams {.*}, not {.*'gamma': 0.9}")):
+        with pytest.raises(ValueError, match=why):
+            main_runs("ppo", hparams, out_root=tmp_path / "no_runs", **{**args, **change})
+    assert _files(tmp_path / "results") == before
+
+
+def test_another_checkpoint_selection_cannot_replace_the_saved_one(tmp_path, monkeypatch):
+    main_runs("ppo", TINY_PPO, seeds=[0, 1], timesteps=64, workers=1, out_root=tmp_path / "runs",
+              results_dir=tmp_path / "results", checkpoint_freq=64)
+    args = dict(runs_root=tmp_path / "runs", results_dir=tmp_path / "results", workers=1)
+    select_checkpoints("ppo", val_seeds=range(10_100, 10_102), **args)
+    before = _files(tmp_path / "results")
+    monkeypatch.setattr(select_mod, "run_jobs", lambda *args, **kwargs: pytest.fail("it started to score"))
+    with pytest.raises(ValueError, match=r"val_seeds .*\(2 episodes\), not .*\(3 episodes\)"):
+        select_checkpoints("ppo", val_seeds=range(10_100, 10_103), **args)
+    run_dir = tmp_path / "runs" / "ppo" / "seed1"
+    for file, left_out in ((run_dir / "checkpoints" / "model_64_steps.zip", 1), (run_dir / "model.zip", 2)):
+        file.unlink()  # without model.zip, the run isn't finished, so both of its policies are left out
+        with pytest.raises(ValueError, match=f"leaves out {left_out} of its 4 policies"):
+            select_checkpoints("ppo", val_seeds=range(10_100, 10_102), **args)
+    assert _files(tmp_path / "results") == before
+
+
+@pytest.mark.parametrize("algo", ["ppo", "recurrent_ppo"])
+def test_the_readmes_commands_may_replace_our_saved_records(algo, tmp_path, monkeypatch):
+    """The records in the repository are older than the checks, and must still pass them."""
+    class Started(Exception):
+        pass
+
+    def start(*args, **kwargs):
+        raise Started
+
+    for module in (tune_mod, main_runs_mod, select_mod):
+        monkeypatch.setattr(module, "run_jobs", start)
+    for seed in range(5):  # what select_checkpoints looks for: each seed's finished run and its ten checkpoints
+        run_dir = tmp_path / algo / f"seed{seed}"
+        (run_dir / "checkpoints").mkdir(parents=True)
+        for file in ("model.zip", *(f"checkpoints/model_{n}00000_steps.zip" for n in range(1, 11))):
+            (run_dir / file).touch()
+        (run_dir / "timing.json").write_text('{"env_steps": 1000000}')
+    hparams = REPO_ROOT / "tuning" / "results" / f"{algo}_hparams.json"
+    for command in (lambda: tune_mod.main(["--algo", algo, "--out-root", str(tmp_path / "no_runs")]),
+                    lambda: main_runs_cli(["--algo", algo, "--hparams", str(hparams), "--out-root", str(tmp_path)]),
+                    lambda: select_mod.main(["--algo", algo, "--runs-root", str(tmp_path)])):
+        with pytest.raises(Started):
+            command()

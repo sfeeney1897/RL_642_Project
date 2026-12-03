@@ -42,7 +42,7 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
-To check the installation, run the tests. All 328 should pass, in under a minute:
+To check the installation, run the tests. All 336 should pass, in under a minute:
 
 ```
 python -m pytest
@@ -149,7 +149,14 @@ For the 400-step evaluation in the report's appendix, add `--max-steps 400` to t
 
 The trained policies (`runs/`) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` and `evaluate` need `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics.
 
-To try other settings, give a run its own folders, so that it doesn't replace our results: `--out-root` and `--results-dir` for `tune` and `main_runs`, and `--results-dir` for `evaluate`, with `--checkpoints-dir experiments/results` to keep our choice of checkpoints.
+To try other settings, give your runs their own folders, so that they don't replace our results:
+
+- **`tune` and `main_runs`:** `--out-root` for the runs and `--results-dir` for the results.
+- **`select_checkpoints` and `evaluate`:** the same two folders, as `--runs-root` and `--results-dir`. To evaluate the governors in `runs/main/` on other episodes or scenarios, give `evaluate` only its own `--results-dir`, with `--checkpoints-dir experiments/results`.
+- **`stats` and `figures`:** the same `--results-dir`. `figures` always writes to `report/`, so run it again without options to get our figures back.
+- **The pilot commands:** `--out`.
+
+The first four commands stop before they replace our results with ones that have other settings or fewer runs. The others don't check.
 
 Some cells in `stats_h200.csv` and `stats_h400.csv` are blank: the seed and total standard errors, and the intervals, of a governor's selected policy minus its final one. We corrected how these are computed after our last full run, and they need the per-episode results. `experiments.stats` fills them in. No table or figure in the report uses them.
 
@@ -181,7 +188,7 @@ We used two AI coding assistants, as [the course's AI policy](https://people.eng
 - **Simulator code.** Claude Code scaffolded the environment, the informed reference and their tests. Ahad then wrote the functions that make them work, with tests for them: the harvesters' requests, the catch and its allocation, the regrowth and the reward; the population sampler; the environment's step and observation history; the fleet-change schedule; and the informed reference's methods. From November 25, Claude Code wrote the pilot, baseline, tuning and scenario code.
 - **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction.
 - **Writing.** Claude Code drafted the design notes, this README, most of the report and the video's script, and built the video's slides. Codex drafted the report's sections on the governors, the experimental setup, the RL hyperparameters, the results and the 400-step evaluation, and Claude Code corrected and completed them. The report's AI-use section lists who drafted what.
-- **Review.** On December 2, at Ahad's request, Codex reviewed the code, the report, the video's script and the slides in three rounds. It corrected the statistics that compare a governor's selected and final policies. It found that the training, tuning and evaluation scripts could reuse or replace results made with other settings, and that the simulator and the quick start accepted some invalid inputs, and it fixed most of this itself, with tests. It also found a source for the report, a table that cut off half steps, and statements that were wrong or too strong. Claude Code checked every point and every change, and corrected what was still wrong.
+- **Review.** On December 2, at Ahad's request, Codex reviewed the code, the report, the video's script and the slides in four rounds. It corrected the statistics that compare a governor's selected and final policies. It found that the training, tuning and evaluation scripts could reuse results made with other settings, or replace saved results with ones from other settings or fewer runs. It also found that the simulator and the quick start accepted some invalid inputs. It fixed most of this itself, with tests. For the report, it found a source, a table that cut off half steps, and statements that were wrong or too strong. Claude Code checked every point and every change, and corrected what was still wrong.
 
 We reviewed and tested all of it. Each module's docstring says what Claude Code and Codex wrote.
 
