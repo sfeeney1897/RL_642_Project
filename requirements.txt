@@ -1,4 +1,4 @@
-# Python 3.12. Versions pinned to the set smoke-tested on 2026-11-17; setup commands are in CLAUDE.md.
+# Python 3.12. Versions pinned to the set smoke-tested on 2026-11-17; setup commands are in README.md.
 
 # RL stack
 gymnasium==1.4.0

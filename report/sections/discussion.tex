@@ -1,40 +1,150 @@
 % ============================================================================
-% Discussion: strengths and weaknesses      Owner: both   Draft: Wed Dec 2 evening
+% Discussion: merits and deficiencies   Owner: both   Status: drafted Dec 2, Sean edits
 % --------------------------------------------------------------------------
-% The course asks for the good and the bad points, related to the course readings.
-% Strengths:
-%   - Learned from scratch, with no model of the fishery and no knowledge of the
-%     fleet, to match a carefully tuned rule.
-%   - With memory, robust zero-shot: <= 0.6% of episodes depleted in every scenario.
-%   - A controlled design: every controller plays the same episodes, everything
-%     is tuned on the same validation seeds, every shift is zero-shot for all,
-%     and the error bars separate seed from episode variation.
-% Why a stock rule is hard to beat here: the stock carries most of the
-%   information. The pilots' fleet-blind rule came within 0.11 of the informed
-%   reference in-distribution; knowing the fleet pays mainly under the shift
-%   (informed minus stock rule: 0.12 on the training mix, 1.23 at 100% aggressive).
-% Weaknesses:
-%   - RecurrentPPO training is unstable (final policies 6.94 +- 1.18), and the
-%     checkpoint rule was chosen after the runs. Relate to Ni et al. (recurrent
-%     on-policy RL is fragile; they suggest off-policy TD3/SAC).
-%   - About 15x the training time of PPO (20,440 s vs 1,360 s per seed, with
-%     each algorithm's five seeds running in parallel on the same PC).
-%   - 5 seeds give wide seed intervals; RecurrentPPO's tuning was cut to 1 seed
-%     x 300k steps.
-%   - No significant win over the tuned rule under the shift, and the informed
-%     reference still leads by 0.83 at 100% aggressive.
-%   - Scripted harvesters (no strategic response), deterministic training
-%     dynamics, one fishery model.
-% The proposal's hypothesis (memory helps with noisy responses or changing
-%   populations), partly supported. RecPPO - PPO is clearly positive at 100%
-%   aggressive (+5.75 [+0.97, +12.82]), with recruitment shocks (+0.27 [+0.14,
-%   +0.45]) and from depleted starts (+0.60 [+0.09, +1.42]), but memory gave
-%   no help with demand noise (+0.03 [-0.02, +0.07]) or aggressive entry
-%   (-0.03 [-0.09, +0.02]).
-% Future work: the DP reference, the sensitivity sweeps and linear benefit,
-%   off-policy recurrent agents, broader training mixes, learning harvesters.
+% Drafted by Claude Code on 2026-12-02 at Ahad's request. The course asks for the
+% approach's merits and deficiencies, related to the course readings.
+% Where the numbers come from:
+%   - returns, depletion rates, differences and 95% intervals:
+%     tables/results_main.tex, results_depletion.tex, results_diffs.tex and
+%     best_vs_final.tex; RecurrentPPO minus the informed reference at 100%
+%     aggressive (-0.83 [-1.36, -0.46]): experiments/results/stats_h200.csv
+%   - informed reference minus stock rule: 0.120 on the training mix and 1.235 at
+%     100% aggressive, eval_h200_summary.csv
+%   - the recurrent seeds' validation curves: checkpoints_recurrent_ppo.csv. The
+%     picks are at 400k-600k steps. Later checkpoints fall by 3.1, 5.0 and 6.6
+%     points for seeds 0-2, and by 0.6 and 0.5 for seeds 3 and 4.
+%   - training times per seed: main_runs_*.json (20,436 s against 1,363 s)
+%   - 260 stock-rule trials, about six minutes for all the baselines:
+%     pilots/results/baselines.json and Section 5
 % ============================================================================
 \section{Discussion}
 \label{sec:discussion}
 
-\todo{Write together from the list at the top of this file.}
+Below, we call a difference clear when its 95\% interval excludes zero.
+
+\subsection{Merits}
+
+\paragraph{The governors learned a good policy from scratch.} With no model of
+the fishery and no knowledge of the fleet, both governors learned to match a
+rule whose three parameters came from a search over 260 combinations. On the
+training mix, PPO returns 8.74 and RecurrentPPO 8.76, against 8.70 for the stock
+rule and 8.82 for the informed reference (Table~\ref{tab:results-main}).
+
+\paragraph{The recurrent governor held up zero-shot.} It depleted the stock in at most 0.6\% of episodes in every scenario
+(Table~\ref{tab:results-depletion}). It beat the tuned rule by a small but clear
+margin, between 0.05 and 0.15, in five of the nine: the training mix, healthy
+starts, demand noise, recruitment shocks and aggressive entry
+(Table~\ref{tab:results-diffs}). With recruitment shocks it even beat the
+informed reference (8.17 against 8.08), which knows the fleet but holds the same
+target whatever the shocks.
+
+\paragraph{The comparison is controlled.} Every controller acts through the same
+charge on the same 500 held-out episodes. We tuned the baselines and the
+governors, and chose the governors' checkpoints, on the same 200 validation
+episodes of the training mix, so every shift is zero-shot for all of them. Our
+intervals count the variation between training seeds as well as between
+episodes, which shows how much PPO's results under the shifts depend on its
+seed.
+
+\subsection{Why a Stock Rule Is Hard to Beat}
+
+The strongest competitor was also the simplest: a rule that reads only the
+stock. The stock is observed exactly, and it soon shows what a fleet is like. If
+the fleet takes more than expected, the stock falls, and the rule raises its
+charge at the next step, whatever the cause. Knowing the fleet in advance
+therefore adds little on the training mix, where the informed reference leads the
+tuned rule by only 0.12. It is worth more as the fleet moves away from the one
+the rule was tuned on, and with an all-aggressive fleet that lead is ten times
+as large, at 1.2. A learned governor had almost nothing to gain on the training
+mix. Most of the room to improve lies under the shifts, which is why we tested
+there.
+
+\subsection{Did Memory Help?}
+
+Our proposal expected feedforward PPO to suffice for simple deterministic
+responses, and memory to help under noisy responses or changing populations. The
+results support part of that. PPO did suffice on the training mix, where the
+recurrent governor's lead is only 0.02 $[-0.02, +0.06]$. But memory made no clear
+difference with demand noise, where the lead is 0.03 $[-0.02, +0.07]$, or when the
+fleet changed within an episode, where it is $-0.03$ $[-0.09, +0.02]$. It helped
+when the fleet was far from the training mix from the start, most of all with
+all-aggressive fleets ($+5.75$ $[+0.97, +12.82]$), and in two conditions we had
+not predicted:
+from depleted starts ($+0.60$ $[+0.09, +1.42]$) and with recruitment shocks
+($+0.27$ $[+0.14, +0.45]$).
+
+We did not test why, and memory is not the only difference between the two
+governors. Each has its own network, inputs and hyperparameters: the recurrent
+governor's learning rate, for example, is a third of PPO's. One possibility is
+that PPO's eleven inputs, with five steps of catches and charges, leave it more
+ways to extrapolate badly to fleets it never met than the recurrent governor's
+three. So our results show that the governor with learned memory generalized
+better, not how much of its lead is due to memory.
+
+\subsection{Deficiencies}
+
+\paragraph{Recurrent training was unstable.} Every recurrent seed reached its
+best validation return between 400{,}000 and 600{,}000 steps, and three of the
+five then lost more than three points at some later checkpoint
+(Figure~\ref{fig:learning-curves}). For both algorithms, we therefore evaluated
+each seed's saved policy with the best validation return. We chose this rule
+after seeing the runs, and our main finding depends on it. The final recurrent
+policies return only 6.94 on the training mix and $-35.38$ with all-aggressive
+fleets, below PPO's final 8.65 and $-9.89$ (Table~\ref{tab:best-vs-final}). With
+all-aggressive fleets, they deplete the stock in 54.2\% of episodes, against
+0.6\% for the selected ones. The rule looks only at the training mix, so it
+leaks nothing about the shifts, but a governor that needs it is harder to trust.
+Earlier work suggests both a cause and a remedy. TRPO is derived from a
+procedure with guaranteed monotonic improvement~\cite{schulman2015trpo}, and
+PPO's clipping is a practical substitute that carries no such guarantee. Ni et
+al.~\cite{ni2022recurrent} find on-policy recurrent methods generally weaker, and
+recommend off-policy learners such as SAC, whose authors report very similar
+performance across random seeds~\cite{haarnoja2018sac}.
+
+\paragraph{The evidence is thinner than we would like.} Recurrent training took
+5.7 hours per seed, 15 times as long as PPO's 0.4 hours on the same computer.
+We kept to the five seeds we had planned and, to fit the compute, cut each of the
+recurrent governor's tuning trials to one seed and 300{,}000 steps, against two
+seeds and a million steps for PPO's. With five seeds, the seed part of our
+intervals is wide and only approximate. On the three more aggressive mixes, neither governor clearly beats
+the tuned rule. With all-aggressive fleets, the recurrent governor's lead is 0.41
+$[-0.10, +0.77]$, and the informed reference is still ahead of it by 0.83 $[0.46,
+1.36]$. The rule, meanwhile, never depleted the stock in any scenario, took
+minutes to tune and can be explained in a sentence. A regulator facing a fishery
+like this one would have good reasons to prefer it.
+
+\paragraph{The fishery is simple.} The harvesters follow fixed response rules, so
+they cannot learn to game the charge as the workers in the AI Economist learn to
+avoid taxes~\cite{zheng2022aieconomist}. The governor observes the stock exactly,
+whereas real biomass has to be estimated from catches~\cite{ju2025offline}.
+Regrowth is deterministic in training, and the main experiments use one growth
+model with one set of parameters. Our results show that a governor can
+generalize across harvesters in this fishery, not that it could manage a real
+one.
+
+\subsection{Future Work}
+
+\begin{itemize}
+  \item \textbf{A broader training mix.} Drawing the share of aggressive
+    harvesters anew for each episode, or raising it gradually as a curriculum,
+    would bring the shifted fleets into training. This is the most direct way to
+    close the gap to the informed reference.
+  \item \textbf{A matched test of memory.} Both governors would get the same
+    inputs and the same tuning budget, and the recurrent one would also run with
+    its memory reset at every step. That would show how much of its lead comes
+    from memory.
+  \item \textbf{An off-policy recurrent learner,} such as SAC with an LSTM, to
+    make training more stable and to reuse its data.
+  \item \textbf{A stronger reference.} When the fleet is known and fixed, the
+    stock is the only state variable, so dynamic
+    programming~\cite[Ch.~4]{sutton2018rl} on a grid of stocks and charges would
+    come close to the best possible return. Our proposal planned this if it was
+    feasible, and we did not get to it.
+  \item \textbf{Richer rules.} If three parameters do this well, a rule that also
+    reads the recent catch might do better and still be easy to explain. A
+    derivative-free method such as CMA-ES~\cite{hansen2016cma} could tune it.
+  \item \textbf{Wider tests.} Our proposal also planned sensitivity analyses and a
+    linear benefit. The pilot sweep varied the growth rate, the intervention cost
+    and the depletion penalty, but only with hand-designed controllers, and we did
+    not evaluate the linear benefit. Harvesters that learn would be the next step.
+\end{itemize}

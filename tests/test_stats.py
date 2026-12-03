@@ -1,6 +1,7 @@
 """Tests for experiments/stats.py and a smoke test of experiments/figures.py.
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. OpenAI
+Codex added the last one on 2026-12-02 at Ahad's.
 """
 
 from __future__ import annotations
@@ -92,3 +93,21 @@ def test_figures_and_tables_build(tmp_path):
         assert (tmp_path / name).stat().st_size > 0
     main = (tmp_path / "results_main.tex").read_text()
     assert main.count(r"\\") == 1 + len(SCENARIOS) and r"\bottomrule" in main
+
+
+def test_selected_and_final_are_paired_by_training_seed():
+    rows = [{"scenario": "training", "controller": controller, "train_seed": seed,
+             "episode_seed": episode, "discounted_return": 10 * seed + episode + offset}
+            for controller, offset in [("ppo", 2), ("ppo_final", 0), ("recurrent_ppo", 2)]
+            for seed in [3, 0, 8] for episode in range(8)]
+    data = pd.DataFrame(rows).sample(frac=1, random_state=2)
+    stats = compute_stats(data, n_boot=300).set_index("quantity")
+    paired = stats.loc["ppo - ppo_final"]
+    assert paired["mean"] == pytest.approx(2)
+    assert paired["seed_se"] == pytest.approx(0)
+    assert (paired["ci_lo"], paired["ci_hi"]) == pytest.approx((2, 2))
+    assert paired["n_train_seeds_a"] == paired["n_train_seeds_b"] == 3
+    assert stats.loc["recurrent_ppo - ppo", "seed_se"] > 0
+    missing_seed = (data["controller"] == "ppo_final") & (data["train_seed"] == 8)
+    with pytest.raises(ValueError, match="different training seeds"):
+        compute_stats(data[~missing_seed], n_boot=20)

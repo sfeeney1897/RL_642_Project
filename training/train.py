@@ -30,7 +30,8 @@ Load a finished run for evaluation with load_run(run_dir) and make_env_for_run(r
 
 Training uses the CPU: SB3 recommends it for MLP policies.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-24 at Sean's request.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-24 at Sean's request. OpenAI
+Codex added checkpoint_freq to the saved config on 2026-12-02 at Ahad's.
 The make_vec_env / CheckpointCallback / tensorboard_log usage follows the
 Stable-Baselines3 documentation (https://stable-baselines3.readthedocs.io).
 """
@@ -191,6 +192,7 @@ def train(
         "population": population,
         "history_len": history_len,
         "n_envs": n_envs,
+        "checkpoint_freq": checkpoint_freq,
         "device": "cpu",
         "torch_threads": torch.get_num_threads(),
         "started": datetime.now().isoformat(timespec="seconds"),

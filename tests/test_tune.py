@@ -1,7 +1,8 @@
 """Tests for tuning/tune.py, experiments/main_runs.py and training/parallel.py, using tiny
 step budgets (this checks the plumbing and the choosing rule, not learning).
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. OpenAI
+Codex added the last one on 2026-12-02 at Ahad's.
 """
 
 from __future__ import annotations
@@ -255,3 +256,23 @@ def test_select_checkpoints_scores_every_policy(tmp_path, algo, hp):
     picks = load_picks(algo, tmp_path / "results")
     assert set(picks) == {0, 1}
     assert all(v is None or v.startswith("model_") for v in picks.values())
+
+
+def test_main_runs_checks_configuration_and_legacy_checkpoints(tmp_path):
+    args = dict(seeds=[0], timesteps=128, workers=1, out_root=tmp_path / "runs",
+                results_dir=tmp_path / "results", checkpoint_freq=64)
+    main_runs("ppo", TINY_PPO, **args)
+    run_dir = tmp_path / "runs" / "ppo" / "seed0"
+    config_path = run_dir / "run_config.json"
+    config = json.loads(config_path.read_text())
+    del config["checkpoint_freq"]
+    config_path.write_text(json.dumps(config))
+    main_runs("ppo", TINY_PPO, **args)
+    manifest = tmp_path / "results" / "main_runs_ppo.json"
+    before = manifest.read_bytes()
+    for override, field in [({"timesteps": 64}, "total_timesteps"), ({"checkpoint_freq": 32}, "checkpoint files")]:
+        with pytest.raises(RuntimeError, match=field):
+            main_runs("ppo", TINY_PPO, **{**args, **override})
+    with pytest.raises(RuntimeError, match="hparams"):
+        main_runs("ppo", {**TINY_PPO, "gamma": 0.9}, **args)
+    assert manifest.read_bytes() == before

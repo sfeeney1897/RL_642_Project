@@ -6,7 +6,7 @@
 % built. Every value matches fishery/config.py and fishery/populations.py on
 % main (882b02e). The feasibility numbers come from
 % pilots/results/scenarios.json. Ahad reviews it. Before submitting, rerun
-% `pytest -q` and update the test count in the last paragraph (278 on Dec 1).
+% `pytest -q` and update the test count in the last paragraph (284 on Dec 2).
 % Covered elsewhere on purpose: how each value was chosen (Section~\ref{sec:params}),
 % the evaluation scenarios (Section~\ref{sec:setup}), and the baselines
 % (Section~\ref{sec:baselines}).
@@ -37,20 +37,22 @@ the charge says something about the hidden fleet. At each time step $t$:
     \item the actual catch is allocated, and the fish left in the water regrow;
     \item the governor receives its reward and its next observation.
 \end{enumerate}
-Figure~\ref{fig:episode} shows what is at stake in one episode. With no charge, the
-stock collapses within a few steps and never recovers. Good controllers charge
-heavily while the stock is low, then hold it near the level at which it
-regrows fastest.
+Figure~\ref{fig:episode} shows what is at stake in one episode. With no charge, one
+step takes the stock from $0.3K$ to about $0.02K$, and it never recovers. Good
+controllers charge heavily while the stock is low, then leave about half of capacity
+in the water after each catch, which is where the stock regrows fastest.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{episode.pdf}
   \caption{One episode of the training mix from $S_0 = 0.3K$ (seed 10{,}300,
     not one of the evaluation episodes): stock (top) and charge (bottom) under four
-    controllers. With no charge, the stock collapses within a few steps. The
+    controllers. With no charge, the stock falls to about $0.02K$ in one step. The
     informed reference and the tuned stock rule charge heavily while the stock
-    is low, then hold it near the level where it regrows fastest. The tuned
-    constant charge over-conserves.}
+    is low, then leave about $K/2$ in the water after each catch, where it regrows
+    fastest. The plotted stock is the one at the start of each step, after that
+    regrowth, so it settles higher: at $0.625K$ for the informed reference. The
+    tuned constant charge over-conserves.}
   \label{fig:episode}
 \end{figure}
 
@@ -272,4 +274,4 @@ We also checked that every evaluation scenario allows both outcomes. On 200
 preview episodes per scenario (seeds 10{,}300--10{,}499), no charge depleted
 the stock in every episode. Holding the full charge from $S_0 = 0.2K$ brought
 the stock back to at least $K/2$ for 10 consecutive steps in every episode.
-So recovery is feasible in all of them, including the all-aggressive fleet. Our test suite has 278 tests, and all pass.
+So recovery is feasible in all of them, including the all-aggressive fleet. Our test suite has 284 tests, and all pass.
