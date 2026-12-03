@@ -4,11 +4,11 @@ The course asks for a video of 5 minutes or less, in mp4, that summarizes the pr
 
 The video is for someone who has never seen the project. The slides use the report's names. Ahad explains the problem in everyday words: the lake is the fishery, the fee is the charge, a greedy person is an aggressive harvester, a game is an episode, and points are the reward. From slide 6 on, we use the report's names out loud too. The small print at the bottom of the slides has the statistics.
 
-- **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It's in `video/part1.mp4`, and takes 3:17.
+- **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It's in `video/part1.mp4`, and takes 3:34.
 - **Sean reads Part 2,** slides 7 to 11: the two governors, their training, the results, and what we learned.
-- **Five minutes is the limit, so Part 2 has about 1:40.** If you run long, leave out the sentence marked *(cut if long)*.
+- **Five minutes is the limit, so aim for about 1:50 in Part 2.** If you run long, leave out the sentence marked *(cut if long)*. Claude Code then shortens Part 1 so that both parts fit.
 
-Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, a copy of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them, and where the spoken lines below are the speaker notes. The charts are drawn from our result files.
+Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, and in `video/slides.key` for Keynote. Both are copies of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them. The deck and the Keynote file have the spoken lines below as speaker notes. The charts are drawn from our result files.
 
 ## How to record Part 2
 
@@ -24,7 +24,7 @@ Each block names the slide that's on screen while you speak. The slides are in `
 
 ---
 
-## Part 1: Ahad (0:00–3:17)
+## Part 1: Ahad (3:34)
 
 These lines are what Ahad says in the recording.
 
@@ -52,9 +52,10 @@ On screen:
 
 On screen:
 - the stock over 20 steps, starting at 30% of the carrying capacity, with no charge and with the right one;
+- the critical threshold at 10%, below which the stock is depleted;
 - the total catch in 200 steps: 0.8 times the carrying capacity with no charge, and 24.8 times with the right one.
 
-> So in this toy example, we set the initial population of fish to be approximately 30 percent of the total carrying capacity of the lake. So what this means is, initially, the governor is going to charge a very high fee. And so people are barely going to fish, and this gives the fish population an opportunity to rebound. Then the governor is going to lower the fee, and this is going to allow people to fish again. And so in practice, this allows the fishermen to actually catch more fish on average over the long term, compared to if there were no fee at all.
+> The governor has a dual responsibility. It has to let fishermen catch a healthy harvest, but also, at the same time, it has to keep the fish population above a critical threshold. For our project, we chose 10 percent of the carrying capacity of the environment as our critical threshold. So in this toy example, we set the initial population of fish to be approximately 30 percent of the total carrying capacity of the lake. So what this means is, initially, the governor is going to charge a very high fee. And so people are barely going to fish, and this gives the fish population an opportunity to rebound. Then the governor is going to lower the fee, and this is going to allow people to fish again. And so in practice, this allows the fishermen to actually catch more fish on average over the long term, compared to if there were no fee at all.
 
 ### Slide 5: The governor learns by trial and error
 
@@ -70,11 +71,11 @@ On screen:
 
 On screen: the stock rule (the one to beat) and the informed reference (the one to aim for). For each, an example with the stock at 60%: what it charges a typical group and an all-aggressive one, and how much stock is left after they fish.
 
-> In order to know if our governor is any good, we compare it against two benchmarks. The first one is the stock rule, which follows a very simple pattern. The lower the stock or fish population, then the higher the charge. It sees only the stock and not who is fishing. That is the one that our governor has to beat. The second one is called the informed reference. It's basically psychic. It knows what every harvester wants, so it can pick the right charge for the entire group. It's the closest we have to an ideal, so that's the one our governor should aim for. In this example that we have, they both do the same thing with a typical group. However, if every harvester is aggressive, the stock rule isn't able to tell, and so the stock will drop to 26 percent. The informed reference will charge more, and so the stock only drops to 50 percent. A good governor should land between the two. And now, I'm going to pass it along to Sean so he can dive into more details with regards to the process of training our AI governor.
+> In order to know if our governor is any good, we compare it against two benchmarks. The first one is the stock rule, which follows a very simple pattern. The lower the stock or fish population, then the higher the charge. It sees only the stock and not who is fishing. That is the one that our governor has to beat. The second one is called the informed reference. It's basically psychic. It knows what every harvester wants, so it can pick the right charge for the entire group. It's the closest we have to an ideal, so that's the one our governor should aim for. In this example that we have, they both do the same thing with the typical group. However, if every harvester is aggressive, the stock rule isn't able to tell, and so the stock will drop to 26 percent. The informed reference will charge more, and so the stock only drops to 50 percent. A good governor should land between the two. And now, I'm going to pass it along to Sean so he can dive into more details with regards to the process of training our AI governor.
 
 ---
 
-## Part 2: Sean (3:17–4:57)
+## Part 2: Sean (about 1:50)
 
 ### Slide 7: Our two governors remember in different ways
 
@@ -118,7 +119,9 @@ On screen: three takeaways, and where the full results and the code are.
 
 | Name | What it means |
 |---|---|
-| stock | How many fish are left, as a share of the fishery's carrying capacity (*S/K*). **Depleted** means under 10%. |
+| carrying capacity | The most fish that the fishery can support (*K*). |
+| stock | How many fish are left, as a share of the carrying capacity (*S/K*). |
+| critical threshold | 10% of the carrying capacity. Below it, the stock is **depleted**, and the governor loses a lot of reward. |
 | charge (the fee) | What harvesters pay on every fish they catch (τ). It goes from 0 to 3, and it's the same for everybody. |
 | ordinary and aggressive harvesters (normal and greedy people) | Aggressive ones want more fish, and a charge puts them off less. |
 | step, episode (a round, a game) | In a step, the governor sets a charge, the harvesters fish, and the stock grows back. An episode is 200 steps, and starts with a new random group. |
@@ -130,6 +133,7 @@ On screen: three takeaways, and where the full results and the code are.
 | informed reference | The only controller that knows what every harvester wants. It tries 201 charges from 0 to 3, and takes the one that leaves the stock closest to half of capacity, where fish grow back fastest. |
 
 - **How are the harvesters drawn?** At the start of every episode, each of the eight becomes ordinary or aggressive at random. Then it gets its own two numbers, drawn from its type's range: how many fish it wants, and how strongly it reacts to the charge. The governor never sees any of this. The group stays the same for the whole episode, except in the aggressive-entry test, where newcomers arrive at step 100. With a 25% chance, a group has 2 aggressive harvesters on average, but it can have any number from 0 to 8.
+- **Is the critical threshold the same as half of the capacity?** No. 10% is the danger line, and a governor loses 1 point for every step below it. Half of the capacity is the healthy level, because fish grow back fastest there. The informed reference aims for it.
 - **If everybody pays the same charge, how does knowing the harvesters help?** It can add up what the whole group will catch at any charge, so it can pick the right charge for that group. It can't charge one harvester more than another.
 - **Does the informed reference help to train our governors?** No. It runs by itself in the same test episodes, and we compare the returns.
 - **Is the informed reference the best possible?** We can't prove that. It has the highest mean return in eight of our nine scenarios. But it only plans one step ahead, and RecurrentPPO did a bit better with recruitment shocks (8.17 against 8.08). Finding the true best would take dynamic programming, which is future work.
@@ -143,6 +147,7 @@ Every number above comes from our own runs. The returns and the depletion rates 
 |---|---|---|
 | 2 | With nobody in charge, the lake becomes empty | 100%, 79.4%, 60.5%, 39.5%, 11.9% and 0.9% of capacity, with the harvesters of the episode in `report/figures/episode.pdf` |
 | 3 | With a medium fee, a normal person stops fishing, and a greedy person still catches fish, but fewer | If *K* is 100 fish, a mid-range ordinary harvester asks for 3 − 4.5τ and an aggressive one for 6 − 3τ (`fishery/populations.py`). Medium is τ = 1 and high is τ = 2 |
+| 4 | A dual responsibility: a healthy harvest, and a stock above the critical threshold, which is 10 percent of the carrying capacity | The reward in `fishery/dynamics.py`: the catch adds to it, and a stock under `s_crit_frac` = 0.1 takes 1 a step away (`fishery/config.py`) |
 | 4 | Starting at 30 percent, a very high fee first, so people barely fish and the fish rebound, and then a lower fee | The stock rule in the episode of `report/figures/episode.pdf`: a charge of 2.40 and a catch of 1.1% of capacity in the first step, then a charge of 0.74 and a stock of 57.6% at the start of each step. With no charge, 2.2% is left after one step and 0.2% after two |
 | 4 | People catch more fish over the long term than with no fee | Mean total harvest on the training mix over 200 steps: 24.75*K* with the stock rule and 0.79*K* with no charge, `experiments/results/eval_h200_summary.csv` |
 | 5 | It loses a few points for a very high fee, and a lot below 10 percent | At most 0.05 a step for the charge, and 1 a step for depletion. A good step earns about 0.1 |
