@@ -33,6 +33,7 @@ Outputs, in experiments/results/ (<tag> is h<max_steps>, e.g. h200):
     eval_<tag>.json              the command, git state, seeds, controllers and checkpoints
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
+OpenAI Codex protected existing evaluation outputs and separated the checkpoint input directory during the December 2 audit.
 """
 
 from __future__ import annotations
@@ -216,11 +217,31 @@ def evaluate_all(
     runs_root: Path | str = RUNS_ROOT,
     results_dir: Path | str = RESULTS_DIR,
     command: str | None = None,
+    checkpoints_dir: Path | str | None = None,
 ) -> dict[str, Any]:
+    if episodes < 1 or max_steps < 1:
+        raise ValueError("episodes and max_steps must be positive")
+    scenarios = list(SCENARIOS) if scenarios is None else list(scenarios)
+    train_seeds = list(train_seeds)
+    if not scenarios or not train_seeds or len(set(scenarios)) != len(scenarios) or len(set(train_seeds)) != len(train_seeds):
+        raise ValueError("scenarios and training seeds must be nonempty and unique")
+    results_dir = Path(results_dir)
+    picks_dir = results_dir if checkpoints_dir is None else Path(checkpoints_dir)
+    tag = f"h{max_steps}"
+    manifest = results_dir / f"eval_{tag}.json"
     git = _git_commit()
     started = datetime.now().isoformat(timespec="seconds")
     seeds = held_out_seeds(episodes)
-    jobs = make_jobs(seeds, max_steps, scenarios, train_seeds, runs_root, results_dir)
+    seed_range = f"{seeds[0]}-{seeds[-1]} ({len(seeds)} episodes, the same in every scenario)"
+    if manifest.is_file():
+        previous = json.loads(manifest.read_text())
+        same_design = (previous["episode_seeds"] == seed_range
+                       and set(previous["scenarios"]) == set(scenarios)
+                       and all(set(previous["governors"][a]["train_seeds"]) == set(train_seeds) for a in GOVERNORS))
+        if not same_design:
+            raise ValueError("A different evaluation already exists at this horizon. Use a fresh --results-dir "
+                             "and point --checkpoints-dir to the saved checkpoint selections.")
+    jobs = make_jobs(seeds, max_steps, scenarios, train_seeds, runs_root, picks_dir)
 
     def progress(job, result):
         status = f"FAILED: {result!r}" if isinstance(result, Exception) else \
@@ -241,8 +262,6 @@ def evaluate_all(
         raise RuntimeError(f"controllers saw different starting stocks: {starts[starts > 1].index.tolist()[:5]}")
 
     summary = summarize(table)
-    tag = f"h{max_steps}"
-    results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(results_dir / f"eval_{tag}_episodes.csv.gz", index=False)
     summary.to_csv(results_dir / f"eval_{tag}_summary.csv", index=False)
@@ -251,14 +270,14 @@ def evaluate_all(
         "started": started,
         "command": command,
         "git": git,
-        "episode_seeds": f"{seeds[0]}-{seeds[-1]} ({len(seeds)} episodes, the same in every scenario)",
+        "episode_seeds": seed_range,
         "max_steps": int(max_steps),
         "deterministic": True,
-        "scenarios": {name: SCENARIOS[name].description for name in (scenarios or SCENARIOS)},
+        "scenarios": {name: SCENARIOS[name].description for name in scenarios},
         "baseline_history_len": BASELINE_HISTORY_LEN,
         "governors": {
             algo: {"train_seeds": [int(s) for s in train_seeds],
-                   "best_checkpoints": {str(k): v for k, v in load_picks(algo, results_dir).items()},
+                   "best_checkpoints": {str(k): v for k, v in load_picks(algo, picks_dir).items() if k in train_seeds},
                    "history_len": read_run_config(Path(runs_root) / algo / f"seed{train_seeds[0]}")["history_len"]}
             for algo in GOVERNORS
         },
@@ -267,7 +286,7 @@ def evaluate_all(
         "n_jobs": len(jobs),
         "n_rows": len(table),
     }
-    (results_dir / f"eval_{tag}.json").write_text(json.dumps(record, indent=2))
+    manifest.write_text(json.dumps(record, indent=2))
     return record
 
 
@@ -279,18 +298,19 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--runs-root", type=Path, default=RUNS_ROOT)
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument("--checkpoints-dir", type=Path, help="read checkpoint selections here (default: --results-dir)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.dry_run:
         jobs = make_jobs(held_out_seeds(args.episodes), args.max_steps, args.scenarios,
-                         runs_root=args.runs_root, results_dir=args.results_dir)
+                         runs_root=args.runs_root, results_dir=args.checkpoints_dir or args.results_dir)
         for j in jobs:
             print(j["scenario"], j["controller"], j.get("train_seed", ""), j.get("checkpoint", ""))
         print(f"{len(jobs)} jobs x {args.episodes} episodes x {args.max_steps} steps")
         return {}
     record = evaluate_all(
         episodes=args.episodes, max_steps=args.max_steps, scenarios=args.scenarios, workers=args.workers,
-        runs_root=args.runs_root, results_dir=args.results_dir,
+        runs_root=args.runs_root, results_dir=args.results_dir, checkpoints_dir=args.checkpoints_dir,
         command=" ".join(["python -m experiments.evaluate", *(argv if argv is not None else sys.argv[1:])]),
     )
     summary = pd.read_csv(Path(args.results_dir) / f"eval_h{args.max_steps}_summary.csv")

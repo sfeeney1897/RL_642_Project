@@ -26,6 +26,7 @@ order), so every figure in the report matches. The informed reference is a neutr
 dashed line, not a series color, because it's a reference, not a competitor.
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request.
+OpenAI Codex made both horizons show their full intervals and added final-policy markers during the December 2 audit.
 """
 
 from __future__ import annotations
@@ -61,7 +62,6 @@ SCENARIO_LABELS = {
     "recruitment_shocks": "Recruitment shocks",
     "aggressive_entry": "Aggressive entry",
 }
-RETURN_FLOOR = -3.0  # fleet_shift's return axis starts here; values below are marked at the edge
 FLEET_SHIFT = {"training": 25, "mixed_50": 50, "aggressive_heavy": 75, "aggressive_only": 100}
 OTHER = ("training", "healthy_start", "depleted_start", "noise", "recruitment_shocks", "aggressive_entry")
 
@@ -145,20 +145,14 @@ def fleet_shift_figure(stats, summary, seed_means, out: Path, suffix: str = "") 
             for xi, s in zip(xs, scen):
                 pts = seed_means[(seed_means["scenario"] == s) & (seed_means["controller"] == c)]["ret"]
                 xd = xi + 1.2 * np.sign(offsets[c])
-                inside = pts[pts >= RETURN_FLOOR]
-                ax_r.scatter(np.full(len(inside), xd), inside, s=7, color=COLORS[c], alpha=0.55, linewidths=0,
-                             zorder=3)
-                for v in pts[pts < RETURN_FLOOR]:  # below the axis: an arrow at the edge, and its value
-                    ax_r.scatter([xd], [RETURN_FLOOR + 0.15], marker="v", s=14, color=COLORS[c], linewidths=0,
-                                 zorder=5, clip_on=False)
-                    ax_r.text(xd - 1.5, RETURN_FLOOR + 0.25, f"seed at {v:.1f}", fontsize=6.5, color=TEXT_2,
-                              ha="right", va="bottom")
+                ax_r.scatter(np.full(len(pts), xd), pts, s=7, color=COLORS[c], alpha=0.55,
+                             linewidths=0, zorder=3)
     for ax in (ax_r, ax_d):
         ax.set_xticks(x, [f"{int(v)}%" for v in x])
         ax.set_xlim(17, 108)
         ax.set_xlabel("Aggressive harvesters (training: 25%)")
     ax_r.set_ylabel("Discounted return")
-    ax_r.set_ylim(RETURN_FLOOR, 9.3)
+    ax_r.margins(y=0.08)  # Include complete intervals and all available training seeds at either horizon.
     ax_d.set_ylabel("Episodes depleted (%)")
     ax_d.set_ylim(bottom=-1)
     handles, labels = ax_r.get_legend_handles_labels()
@@ -203,10 +197,12 @@ def learning_curves_figure(results_dir: Path, out: Path) -> None:
     for ax, algo in zip(axes, ("ppo", "recurrent_ppo")):
         table = pd.read_csv(results_dir / f"checkpoints_{algo}.csv")
         picks = json.loads((results_dir / f"checkpoints_{algo}.json").read_text())["picks"]
-        ckpts = table[table["policy"] != "final"]
-        for seed, g in ckpts.groupby("seed"):
+        for seed, g in table.groupby("seed"):
             g = g.sort_values("steps")
             ax.plot(g["steps"] / 1e6, g["return_mean"], color=COLORS[algo], linewidth=1.0, alpha=0.75, zorder=3)
+            final = g[g["policy"] == "final"]
+            ax.scatter(final["steps"] / 1e6, final["return_mean"], marker="x", color=COLORS[algo],
+                       s=15, linewidths=0.8, zorder=4)
         for p in picks:
             ax.scatter(p["steps"] / 1e6, p["return_mean"], s=22, color=COLORS[algo], edgecolors="white",
                        linewidths=0.8, zorder=5)
@@ -214,8 +210,7 @@ def learning_curves_figure(results_dir: Path, out: Path) -> None:
         ax.axhline(refs["stock_rule"]["return_mean"], color=SERIES[2], linewidth=1.0, zorder=2, label="Stock rule")
         ax.set_title(LABELS[algo], fontsize=9, color=TEXT)
         ax.set_xlabel("Env steps (millions)")
-        ax.set_xlim(0, 1.03)
-        ax.set_ylim(-3, 9.6)
+        ax.set_xlim(left=0)
     axes[0].set_ylabel("Validation return")
     axes[0].legend(loc="lower right", handlelength=1.6, title="On the same validation seeds",
                    title_fontsize=7.5)
