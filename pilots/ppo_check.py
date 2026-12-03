@@ -134,9 +134,9 @@ def main(argv: list[str] | None = None) -> dict:
     result = check(args.timesteps, args.seeds, chosen_path=args.chosen)
     args.out.write_text(json.dumps(_strict(result), indent=2, allow_nan=False) + "\n")
     for s in result["ppo"]:
+        jumps = "" if math.isnan(s["jump_share"]) else f", jump share {s['jump_share']:.0%}"  # NaN: no fleet changes
         print(f"seed {s['seed']}: PPO {s['return_mean']:.2f} ± {s['return_se']:.2f}, "
-              f"minus best constant {s['minus_best_constant']:.2f} ± {s['minus_best_constant_se']:.2f}, "
-              f"jump share {s['jump_share']:.0%}")
+              f"minus best constant {s['minus_best_constant']:.2f} ± {s['minus_best_constant_se']:.2f}{jumps}")
     print(f"best constant {result['best_constant']['return_mean']:.2f}, informed {result['informed']['return_mean']:.2f}; "
           f"criterion 6 passes: {result['criterion_6_passes']}  -> {args.out}")
     return result

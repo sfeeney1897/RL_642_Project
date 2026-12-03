@@ -42,7 +42,7 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
-To check the installation, run the tests. All 327 should pass, in under a minute:
+To check the installation, run the tests. All 328 should pass, in under a minute:
 
 ```
 python -m pytest
