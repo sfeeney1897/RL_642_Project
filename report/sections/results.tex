@@ -18,6 +18,11 @@
 %     experiments/results/eval_h200_summary.csv;
 %   - the stock that the rule holds with 75% aggressive fleets: the median over steps
 %     50-200 is 0.46K in the episodes that never recover (Claude's rerun, Dec 2).
+%   - Dec 3 (Claude Code, at Sean's request): four sentences that said more than the
+%     data were corrected. The intervals of chosen minus final policies, and of
+%     RecurrentPPO's final minus PPO's final, are in experiments/results/stats_h200.csv,
+%     rerun from the per-episode results; the 400-step depletion rates are in
+%     eval_h400_summary.csv.
 % ============================================================================
 \section{Results}
 \label{sec:results}
@@ -27,9 +32,12 @@ episodes and, for the governors, over five training seeds. Brackets hold 95\%
 intervals. Unless we say otherwise, a governor's results are those of the
 checkpoints that we chose on validation episodes (Section~\ref{sec:methods}).
 
-\paragraph{Training mix.} Both governors match the tuned stock rule. RecurrentPPO
-returns 8.76, PPO 8.74 and the rule 8.70 (Table~\ref{tab:results-main}). There is
-little left to gain: the informed reference, which knows the fleet, returns 8.82.
+\paragraph{Training mix.} Both governors match the tuned stock rule, and edge
+slightly past it. RecurrentPPO returns 8.76, PPO 8.74 and the rule 8.70
+(Table~\ref{tab:results-main}). Both leads are small but clear: 0.06 $[0.04, 0.08]$
+for RecurrentPPO, and 0.04 $[0.00, 0.07]$ for PPO, whose interval only just
+excludes zero. There is little left to gain: the informed reference, which knows
+the fleet, returns 8.82.
 
 \begin{table}[htbp]
   \centering
@@ -144,15 +152,19 @@ it.
 
 \paragraph{Chosen and final policies.} These results depend on how we chose the
 policies, because RecurrentPPO's training was unstable late in the runs
-(Figure~\ref{fig:learning-curves}). In every scenario, the final policies of both
-governors return less than the chosen ones, and RecurrentPPO's return far less
-(Table~\ref{tab:best-vs-final}).
-On the training mix, RecurrentPPO's final policies return 6.94 instead of 8.76. With
-all-aggressive fleets, they return $-35.38$ instead of 6.81, and deplete the stock in
-54.2\% of episodes instead of 0.6\%. PPO's final policies return 8.65 and $-9.89$ in
-those two scenarios. So with final policies, PPO would come out ahead of RecurrentPPO
-everywhere, and our main finding holds only for policies that were chosen on
-validation episodes.
+(Figure~\ref{fig:learning-curves}). In every scenario, both governors' final
+policies return less on average than the chosen ones (Table~\ref{tab:best-vs-final}).
+For RecurrentPPO, the gap is clear in all nine scenarios, and often large. On the
+training mix, its final policies return 6.94 instead of 8.76. With all-aggressive
+fleets, they return $-35.38$ instead of 6.81, and deplete the stock in 54.2\% of
+episodes instead of 0.6\%. For PPO, the gap is smaller, and it is clear in seven
+scenarios, but not with 50\% aggressive fleets (0.29 $[-0.09, 0.75]$) or from
+depleted starts (0.74 $[-0.17, 1.74]$). PPO's final policies return 8.65 on the
+training mix and $-9.89$ with all-aggressive fleets. So with final policies, PPO
+would come out ahead of RecurrentPPO on average in every scenario, and clearly in
+seven of the nine: with all-aggressive fleets, by 25.49 $[2.71, 50.96]$. From
+healthy starts and with recruitment shocks, the intervals just include zero. Our
+main finding holds only for policies that were chosen on validation episodes.
 
 \begin{table}[htbp]
   \centering
@@ -164,5 +176,6 @@ validation episodes.
 \end{table}
 
 \paragraph{Longer episodes.} Over 400 steps, the ranking with all-aggressive fleets is
-the same, and neither governor's depletion rate rises in any scenario
-(Appendix~\ref{app:h400}).
+the same, and the depletion rates of the governors' chosen policies do not rise in
+any scenario (Appendix~\ref{app:h400}). Those of their final policies rise in a few,
+most with recruitment shocks, where RecurrentPPO's goes from 14.8\% to 17.4\%.

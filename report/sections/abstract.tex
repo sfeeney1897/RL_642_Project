@@ -17,8 +17,8 @@ heterogeneous demands share a regrowing stock. We trained two governors that
 see only the stock and the recent catches and charges: PPO with a five-step
 history, and RecurrentPPO, which learns its own memory. We then tested the
 frozen policies in nine scenarios against four baselines and a reference that
-knows every harvester. On the training mix, both governors matched a tuned
-stock-dependent rule (returns of 8.74 and 8.76, against 8.70). With
+knows every harvester. On the training mix, both governors matched, and slightly
+beat, a tuned stock-dependent rule (returns of 8.74 and 8.76, against 8.70). With
 all-aggressive fleets, the recurrent governor returned 6.81 and depleted the
 stock in 0.6\% of episodes, while PPO returned 1.06 and depleted it in 17.4\%.
 Of the two, only the governor with learned memory held up. But with five

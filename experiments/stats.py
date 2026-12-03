@@ -68,6 +68,12 @@ DIFFS = (
     ("recurrent_ppo", "recurrent_ppo_final"),
     ("ppo", "ppo_final"),
 )
+# Added on 2026-12-03: the main comparison as it would have been without the checkpoint rule.
+# These come after every row above, with their own random stream, so that adding them left
+# every earlier interval exactly as it was.
+LATE_DIFFS = (
+    ("recurrent_ppo_final", "ppo_final"),
+)
 
 
 def matrices(episodes: pd.DataFrame, metric: str = METRIC) -> dict[tuple[str, str], pd.DataFrame]:
@@ -139,6 +145,17 @@ def compute_stats(episodes: pd.DataFrame, n_boot: int = N_BOOT, metric: str = ME
     scenarios = list(dict.fromkeys(episodes["scenario"]))
     rng = np.random.default_rng(BOOT_SEED)
     rows = []
+
+    def diff_row(scenario, a, b, rng):
+        ya, yb = mats[(scenario, a)], mats[(scenario, b)]
+        if list(ya.columns) != list(yb.columns):
+            raise ValueError(f"{scenario}: {a} and {b} played different episodes")
+        paired = b == f"{a}_final"
+        if paired and not ya.index.equals(yb.index):
+            raise ValueError(f"{scenario}: {a} and {b} have different training seeds")
+        return {"scenario": scenario, "quantity": f"{a} - {b}", "a": a, "b": b,
+                **crossed_stats(ya.to_numpy(), yb.to_numpy(), n_boot, rng, paired_seeds=paired)}
+
     for scenario in scenarios:
         for c in MEANS:
             if (scenario, c) in mats:
@@ -146,14 +163,12 @@ def compute_stats(episodes: pd.DataFrame, n_boot: int = N_BOOT, metric: str = ME
                              **crossed_stats(mats[(scenario, c)].to_numpy(), None, n_boot, rng)})
         for a, b in DIFFS:
             if (scenario, a) in mats and (scenario, b) in mats:
-                ya, yb = mats[(scenario, a)], mats[(scenario, b)]
-                if list(ya.columns) != list(yb.columns):
-                    raise ValueError(f"{scenario}: {a} and {b} played different episodes")
-                paired = b == f"{a}_final"
-                if paired and not ya.index.equals(yb.index):
-                    raise ValueError(f"{scenario}: {a} and {b} have different training seeds")
-                rows.append({"scenario": scenario, "quantity": f"{a} - {b}", "a": a, "b": b,
-                             **crossed_stats(ya.to_numpy(), yb.to_numpy(), n_boot, rng, paired_seeds=paired)})
+                rows.append(diff_row(scenario, a, b, rng))
+    late_rng = np.random.default_rng(BOOT_SEED + 1)
+    for scenario in scenarios:
+        for a, b in LATE_DIFFS:
+            if (scenario, a) in mats and (scenario, b) in mats:
+                rows.append(diff_row(scenario, a, b, late_rng))
     out = pd.DataFrame(rows)
     out.insert(2, "metric", metric)
     return out
