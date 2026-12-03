@@ -2,7 +2,7 @@
 
 CSCE 642 course project, Fall 2026, by Sean Feeney and Ahad Hussain.
 
-Can a reinforcement-learning governor manage a shared resource for self-interested agents, including agents unlike those it saw in training? We test this in a simulated fishery that we built. Eight harvesters with different, hidden demands share a stock of fish that regrows. The governor's only tool is a charge on each unit of catch, and it sees only the stock and the recent catches and charges.
+Can a reinforcement-learning governor manage a shared resource for self-interested agents, even when they're far more aggressive than it usually saw in training? We test this in a simulated fishery that we built. Eight harvesters with different, hidden demands share a stock of fish that regrows. The governor's only tool is a charge on each unit of catch, and it sees only the stock and the recent catches and charges.
 
 We trained two governors: PPO with a five-step history, and RecurrentPPO, which learns its own memory. Then we tested the frozen policies in nine scenarios, against four baselines and an informed reference that knows every harvester.
 
