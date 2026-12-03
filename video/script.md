@@ -2,133 +2,161 @@
 
 The course asks for a video of 5 minutes or less, in mp4, that summarizes the project and its main results. It goes on YouTube as **unlisted**, and the link goes at the top of the report.
 
-- **Two parts of about 2:20 each,** 330 to 345 spoken words apiece. At 150 words a minute, with a second between slides, the whole video runs about 4:40. Five minutes is the limit, so stop and cut if your part passes 2:25.
-- **Ahad reads Part 1:** the question, the problem, the simulator and the baselines.
-- **Sean reads Part 2:** the two governors, how we tested them, the results and the takeaways.
-- **We record separately.** Ahad records Part 1 and sends the file to Sean. Sean records Part 2, joins the two parts, exports an mp4, and uploads it.
+The video is for someone who has never seen the project. The slides use the report's names. Ahad explains the problem in everyday words: the lake is the fishery, the fee is the charge, a greedy person is an aggressive harvester, a game is an episode, and points are the reward. From slide 6 on, we use the report's names out loud too. The small print at the bottom of the slides has the statistics.
 
-Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, a copy of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them, and where the spoken lines below are the speaker notes. The deck's charts are redrawn from our result files, because the report's figures are sized for a page.
+- **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It's in `video/part1.mp4`, and takes 3:17.
+- **Sean reads Part 2,** slides 7 to 11: the two governors, their training, the results, and what we learned.
+- **Five minutes is the limit, so Part 2 has about 1:40.** If you run long, leave out the sentence marked *(cut if long)*.
 
-## How to record your part
+Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, a copy of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them, and where the spoken lines below are the speaker notes. The charts are drawn from our result files.
 
-- **Screen-record over the slides.** On a Mac:
-  1. Open QuickTime Player, then choose File → New Screen Recording.
-  2. Under Options, pick your microphone.
-  3. Open `video/slides.pdf` in Preview, choose View → Slideshow, and record the whole screen. The arrow keys change slides.
-  4. To save, choose File → Export As → 1080p.
+## How to record Part 2
 
-  On Windows, open the PDF full screen (in Edge, press F11). The Xbox Game Bar (Win + G) records the screen the same way.
-- **Read the whole script out loud once before you record.** Each part should take 2:10–2:25.
-  - If you run long, drop the sentences marked *(cut if long)*.
-  - Don't speed up.
-- **Keep the edit easy:**
-  - Leave two seconds of silence at the start and end of your part, and between slides. When joining the parts, Sean trims each pause to about a second.
-  - If you stumble, pause, then restart the sentence. The editor cuts the bad take.
-- **Say the numbers as written.** For example, "6.8" is "six point eight". These are the report's numbers, rounded for speech. The exact ones are in `report/tables/results_main.tex` and `results_diffs.tex`.
+- **Record only your voice, one clip per slide.** You don't need to show the slides. Any recorder works, such as Sound Recorder on Windows.
+- **Mistakes are fine.** If you stumble, pause for a second and say the whole sentence again.
+- **Send the clips to Ahad.** Claude Code cuts the mistakes and the long pauses, removes the background noise, and lays the clips over the slides, as it did for Part 1. Ahad checks the finished video and uploads it.
+- **Use your own words.** Change any line that you wouldn't say like that. Keep the names and the numbers, and these words, because the sentences are wrong without them:
+  - "**about** as good as our two benchmarks" and "we only decided that after we saw this" (slide 8);
+  - "a 25 percent **chance**" and "in **less than** 1 percent" (slide 9);
+  - "we can't say for sure" (slide 10);
+  - "**only** if we pick its best checkpoints" (slide 11).
+- **Keep the sound even.** Use the same room, the same microphone and the same distance for every clip.
 
 ---
 
-## Part 1: Ahad (0:00–2:20)
+## Part 1: Ahad (0:00–3:17)
 
-### Slide 1: Title
+These lines are what Ahad says in the recording.
 
-On screen: the title, both names, CSCE 642, and one fish stock with a well-set charge and with no charge.
+### Slide 1: Learning to Govern Self-Interested Agents
 
-> Hi, I'm Ahad Hussain. With Sean Feeney, our project asks one question: can reinforcement learning teach a governor to manage a shared fishery, even when the fleet is far more aggressive than it usually saw in training?
+On screen: the title, both names, CSCE 642, and the same fishery twice. With no charge, the stock collapses. With the right charge, it recovers.
 
-### Slide 2: The problem
+> Hello, my name is Ahad Hussain. My partner is Sean Feeney. For our project, we wanted to see if we could train an AI regulator using reinforcement learning, in order to prevent self-interested agents from overfishing a body of water.
 
-On screen:
-- eight harvesters around a fishery, and a governor that sets one charge;
-- what the governor sees: the stock, the recent catch and the recent charges;
-- what's hidden: each harvester's demand and how much it responds to the charge.
+### Slide 2: With no charge, the stock collapses in five steps
 
-> Picture a fishery shared by eight harvesters. Each one fishes for itself, and left alone, they empty it. Our governor has one tool: a charge on every unit of catch. A higher charge makes harvesters ask for less, but aggressive ones ask for more and respond less. And it can't see who's in the fleet, only the fish stock and the recent catch and charges. So it has to infer the fleet from how the catch responds.
+On screen: eight harvesters, and six pictures of the stock, one step after another: 100%, 79%, 61%, 40%, 12%, and under 1%.
 
-### Slide 3: Why it's sequential
+> So, imagine you have a lake full of fish, and you have eight fishermen who are harvesting fish as greedily as possible. With nobody in charge, eventually, that lake is going to become empty, because the fish stocks are going to become depleted faster than the fish population can regenerate itself.
 
-On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`. The plotted stock is the one at the start of each step, after regrowth. That's why the informed reference's line is at 62.5% of capacity, although it leaves about 50% in the water after each catch once the stock has recovered.
-
-> The problem is sequential: the fish left in the water regrow, so today's charge shapes tomorrow's stock. In this episode, with no charge, a single step takes the stock from 30 percent of capacity to about 2. Good controllers charge heavily while the stock is low, then leave about half of capacity in the water, where it regrows fastest.
-
-### Slide 4: The simulator
+### Slide 3: The governor's only tool is one charge for everyone
 
 On screen:
-- a Gymnasium environment, with 200-step episodes;
-- a new fleet each episode: each harvester is ordinary (75%) or aggressive (25%), with a chart of what each type asks for as the charge rises;
-- the reward: welfare from the catch, minus a charging cost, minus a depletion penalty;
-- the key parameters, set by logged pilot runs (for example, a maximum charge of 3).
+- how many fish an ordinary and an aggressive harvester want with no charge, a medium charge (1) and a high charge (2);
+- what the governor sees (the stock, the total catch, and its own past charges), and what it can't see (how aggressive each harvester is).
 
-> We built the fishery as a Gymnasium environment. Each 200-step episode draws a new fleet, on average three quarters ordinary harvesters and one quarter aggressive. The reward is the harvesters' average log benefit from their catch, minus a small cost for charging, and a penalty if the stock falls below 10 percent of capacity. *(cut if long)* Logged pilot runs set the key parameters, such as the maximum charge of 3.
+> In order to prevent a total collapse of the fish population within the lake, we want to put an AI regulator, that we are calling the governor, in charge of the lake itself. However, rather than directly intervening and preventing fishermen from catching fish, the AI instead will charge a fee for every fish caught. The higher the fee, the less fish people will catch. With a medium fee, a normal person will eventually just stop fishing. But a greedy person will still catch fish. However, it will be fewer fish than if the fee were lower. And here is the most difficult part. The AI regulator cannot see which fishermen are individually greedy. It can only see how much fish is left, how much fish got caught in aggregate, and what it actually charged as a toll fee.
 
-### Slide 5: The baselines
+### Slide 4: The right charge lets the stock recover
 
 On screen:
-- a table of the four baselines (no charge, a constant charge, a stock rule and adaptive feedback) and the informed reference, which knows the fleet;
-- each one's number of tuning trials and its return on the training mix: 8.70 for the stock rule, 8.82 for the informed reference.
+- the stock over 20 steps, starting at 30% of the carrying capacity, with no charge and with the right one;
+- the total catch in 200 steps: 0.8 times the carrying capacity with no charge, and 24.8 times with the right one.
 
-> We compare against four baselines that see exactly what the governor sees: no charge, a constant charge, a stock rule that charges more as the stock falls, and adaptive feedback. We tuned the last three on validation episodes. An informed reference also knows every harvester. The surprise: on the training mix, the stock rule comes within about a tenth of a point of it, because the stock alone carries most of the information. Knowing the fleet pays off mainly when the fleet is unusual, so that's where we tested. Over to Sean.
+> So in this toy example, we set the initial population of fish to be approximately 30 percent of the total carrying capacity of the lake. So what this means is, initially, the governor is going to charge a very high fee. And so people are barely going to fish, and this gives the fish population an opportunity to rebound. Then the governor is going to lower the fee, and this is going to allow people to fish again. And so in practice, this allows the fishermen to actually catch more fish on average over the long term, compared to if there were no fee at all.
+
+### Slide 5: The governor learns by trial and error
+
+On screen:
+- the loop: the governor sets one charge for everybody, and gets the new stock, the total catch and a reward;
+- the random draw: every episode has a new group, in which each harvester is aggressive with a 25% chance;
+- what makes the reward go up and down;
+- 5,000 training episodes of 200 steps each.
+
+> So, how do we actually teach an AI to do this? By modeling it as a reinforcement learning problem. We built the lake as a game. Every round, the AI sets a fee, people will fish, and some of the fish will actually grow back. The AI gets points when people catch fish, it loses a few points if it institutes a very high fee, and it will lose a lot of points if the fish population drops below 10 percent. At first, the AI was clueless, but as it plays about 5,000 games, it figures out what policies work in order to maintain a healthy and sustainable fish population.
+
+### Slide 6: Two benchmarks: one to beat, one to aim for
+
+On screen: the stock rule (the one to beat) and the informed reference (the one to aim for). For each, an example with the stock at 60%: what it charges a typical group and an all-aggressive one, and how much stock is left after they fish.
+
+> In order to know if our governor is any good, we compare it against two benchmarks. The first one is the stock rule, which follows a very simple pattern. The lower the stock or fish population, then the higher the charge. It sees only the stock and not who is fishing. That is the one that our governor has to beat. The second one is called the informed reference. It's basically psychic. It knows what every harvester wants, so it can pick the right charge for the entire group. It's the closest we have to an ideal, so that's the one our governor should aim for. In this example that we have, they both do the same thing with a typical group. However, if every harvester is aggressive, the stock rule isn't able to tell, and so the stock will drop to 26 percent. The informed reference will charge more, and so the stock only drops to 50 percent. A good governor should land between the two. And now, I'm going to pass it along to Sean so he can dive into more details with regards to the process of training our AI governor.
 
 ---
 
-## Part 2: Sean (2:20–4:40)
+## Part 2: Sean (3:17–4:57)
 
-### Slide 6: Two governors
+### Slide 7: Our two governors remember in different ways
+
+On screen: why the governor needs to remember (every episode has a new random group, and past catches show how aggressive it is), what each governor sees, and how long a seed takes to train.
+- PPO: the stock, the last five catches and the last five charges; 23 minutes.
+- RecurrentPPO: the stock, the latest catch and the latest charge, plus its own memory; 5.7 hours.
+
+> Thanks, Ahad. Every episode has a new random group of harvesters, and the governor has to figure out from past catches how aggressive they are. We trained two governors. PPO sees the last five catches and charges. RecurrentPPO only sees the latest ones, but its LSTM learns what to remember.
+
+### Slide 8: RecurrentPPO learns the task, then gets unstable
+
+On screen: RecurrentPPO's return on validation episodes during training, one line for each seed, with both benchmarks at the top and a dot on each checkpoint that we kept.
+
+> This is RecurrentPPO during training. Each blue line is one of five random seeds, and higher is better. Halfway through, all five are about as good as our two benchmarks. But then some drop again, so we kept each seed's best checkpoint. To be honest, we only decided that after we saw this.
+
+### Slide 9: Aggressive groups break PPO, but not RecurrentPPO
 
 On screen:
-- PPO with a feedforward network and a 5-step history, against RecurrentPPO with an LSTM and 1 step;
-- 5 seeds each, at 1M steps;
-- training time per seed: 0.4 h for PPO, 5.7 h for RecurrentPPO;
-- the learning curves, one line per seed, with a dot at the checkpoint we kept.
+- the mean return when each harvester is aggressive with a chance of 25% (as in training), 50%, 75% and 100%, for both governors and both benchmarks;
+- the share of episodes that deplete the stock when all 8 are aggressive.
 
-> Thanks, Ahad. We trained two governors with PPO, using the Stable-Baselines3 libraries. The feedforward one sees the last five steps of catch and charges. The recurrent one sees only the latest, and learns its own memory with an LSTM. After tuning each, we trained five seeds of each for a million steps: about 23 minutes a seed for PPO, and almost six hours for the recurrent one. Recurrent training became unstable late on. So for every seed, we kept the checkpoint that scored best on validation episodes, a rule we chose after seeing this.
+> Now the main test. In training, each harvester had a 25 percent chance of being aggressive. So we tested 50, 75 and 100 percent, with no extra training. PPO, in orange, breaks down. When everybody's aggressive, it depletes the stock in 17 percent of episodes. RecurrentPPO, in blue, stays between the two benchmarks, and depletes it in less than 1 percent.
 
-### Slide 7: How we tested
+### Slide 10: But the stock rule does about as well
 
 On screen:
-- the nine scenarios: the training mix; 50%, 75% and 100% aggressive; healthy start; depleted start; noisy demand; recruitment shocks; aggressive entry;
-- 500 held-out episodes;
-- error bars that count both seed-to-seed and episode-to-episode variation.
+- the return of each RecurrentPPO seed when all 8 are aggressive, with lines at the stock rule's 6.41 and the informed reference's 7.64;
+- the mean return of all three in five other tests.
 
-> Then we froze every policy and ran the same 500 held-out episodes in nine scenarios: the training mix, fleets that are 50 to 100 percent aggressive, healthy and depleted starts, noisy demand, recruitment shocks, and aggressive newcomers mid-episode. Our error bars count variation between seeds and between episodes.
+> So is it better than the stock rule? Maybe a little. On the left, everybody's aggressive, and each dot is one seed. Three beat the stock rule, the green line, but two came out just under it, so we can't say for sure. *(cut if long)* In the five other tests on the right, they're all about the same.
 
-### Slide 8: The main result
-
-On screen: the return as the share of aggressive harvesters grows, a table of returns and depletion at 100% aggressive, and RecurrentPPO's lead over PPO and over the stock rule there.
-
-> Here's the main result. On the training mix, both governors and the stock rule are within a tenth of a point of each other. But as the fleet gets more aggressive, PPO falls apart on some seeds. With a fully aggressive fleet, it averages about 1 and depletes the stock in 17 percent of episodes. The recurrent governor holds 6.8, and depletes it in under 1 percent. That's a lead of almost 6 points, with a 95 percent interval above zero. But its lead of 0.4 over the tuned stock rule isn't significant with five seeds.
-
-### Slide 9: The other scenarios
-
-On screen: RecurrentPPO's lead over the stock rule and over PPO in the five other scenarios, with 95% intervals.
-
-> Elsewhere, the recurrent governor beats the stock rule by a little over a tenth of a point under recruitment shocks and aggressive entry: small, but clear. *(cut if long)* Under noisy demand, it didn't clearly beat PPO.
-
-### Slide 10: Takeaways
+### Slide 11: What we learned
 
 On screen: three takeaways, and where the full results and the code are.
 
-> So, with no model of the fishery and no knowledge of the fleet, both governors matched a tuned rule, and the recurrent one also held up on far more aggressive fleets. But it didn't clearly beat the tuned rule there, and its training was slow and unstable. With the final policies instead of the best checkpoints, it depletes the stock in more than half of the fully aggressive episodes. Thanks for watching!
+> So what did we learn? A governor can learn to protect a fishery from rewards alone, and RecurrentPPO even holds up with much more aggressive groups. But only if we pick its best checkpoints, and a simple stock rule does about as well. So we wouldn't trust it with a real fishery yet. Thanks for watching!
 
 ---
 
+## If somebody asks
+
+| Name | What it means |
+|---|---|
+| stock | How many fish are left, as a share of the fishery's carrying capacity (*S/K*). **Depleted** means under 10%. |
+| charge (the fee) | What harvesters pay on every fish they catch (τ). It goes from 0 to 3, and it's the same for everybody. |
+| ordinary and aggressive harvesters (normal and greedy people) | Aggressive ones want more fish, and a charge puts them off less. |
+| step, episode (a round, a game) | In a step, the governor sets a charge, the harvesters fish, and the stock grows back. An episode is 200 steps, and starts with a new random group. |
+| typical group | The average group in training: 6 ordinary and 2 aggressive harvesters. Each one is aggressive with a chance of 25%. |
+| reward, return (points, the score) | The reward is what the governor gets at each step. The return adds up an episode's rewards, with later ones counting a bit less (discount factor 0.99). |
+| seed, checkpoint | A seed is one training run, with its own random start. A checkpoint is a copy of the governor, saved every 100,000 steps of training. |
+| PPO, RecurrentPPO | The algorithms that train our two governors. RecurrentPPO is PPO with an LSTM, a network that carries a memory from step to step. |
+| stock rule | Our strongest baseline. It sees only the stock, and charges 3 below 20%, 0 above 70%, and a straight line in between. |
+| informed reference | The only controller that knows what every harvester wants. It tries 201 charges from 0 to 3, and takes the one that leaves the stock closest to half of capacity, where fish grow back fastest. |
+
+- **How are the harvesters drawn?** At the start of every episode, each of the eight becomes ordinary or aggressive at random. Then it gets its own two numbers, drawn from its type's range: how many fish it wants, and how strongly it reacts to the charge. The governor never sees any of this. The group stays the same for the whole episode, except in the aggressive-entry test, where newcomers arrive at step 100. With a 25% chance, a group has 2 aggressive harvesters on average, but it can have any number from 0 to 8.
+- **If everybody pays the same charge, how does knowing the harvesters help?** It can add up what the whole group will catch at any charge, so it can pick the right charge for that group. It can't charge one harvester more than another.
+- **Does the informed reference help to train our governors?** No. It runs by itself in the same test episodes, and we compare the returns.
+- **Is the informed reference the best possible?** We can't prove that. It has the highest mean return in eight of our nine scenarios. But it only plans one step ahead, and RecurrentPPO did a bit better with recruitment shocks (8.17 against 8.08). Finding the true best would take dynamic programming, which is future work.
+- **Does RecurrentPPO hold up because of its memory?** We didn't test that. The two governors also differ in their networks, inputs and learning rates.
+
 ## Where each claim comes from
 
-Every number above comes from our own runs (200-step evaluation, 500 held-out episodes).
+Every number above comes from our own runs. The returns and the depletion rates come from the 200-step evaluation, with 500 held-out episodes in each scenario.
 
-| Claim in the script | Source |
-|---|---|
-| With no charge, one step takes the stock from 30% of capacity to about 2% (and a second to under 1%, on the slide) | 0.30K, then 0.0224K and 0.0017K, the episode in `report/figures/episode.pdf` |
-| Good controllers leave about half of capacity in the water | After step 50 of that episode, the median after each catch is 0.50K for the informed reference and 0.45K for the stock rule |
-| The stock rule comes within about 0.1 of the informed reference on the training mix | 8.70 vs 8.82, `report/tables/results_main.tex` |
-| About 23 min per PPO seed and almost 6 h per RecurrentPPO seed | 22.7 min and 5.7 h on average, `experiments/results/main_runs_*.json` |
-| Both governors and the stock rule are within 0.1 on the training mix | 8.76, 8.74 and 8.70, `results_main.tex` |
-| PPO averages about 1 and depletes 17% at 100% aggressive | 1.06 and 17.4%, `results_main.tex`, `results_depletion.tex` |
-| RecurrentPPO holds 6.8 and depletes under 1% | 6.81 and 0.6% |
-| RecurrentPPO leads PPO by almost 6, with a CI above zero | +5.75 [+0.97, +12.82], `results_diffs.tex` |
-| Lead over the stock rule of 0.4, not significant (and so no clear win "there", on slide 10) | +0.41 [−0.10, +0.77]. With 50% and 75% aggressive fleets, the interval also includes 0 |
-| A little over 0.1 ahead with recruitment shocks and aggressive entry | +0.15 [+0.13, +0.18] and +0.11 [+0.05, +0.15] |
-| Under noisy demand, it didn't clearly beat PPO | RecurrentPPO − PPO +0.03 [−0.02, +0.07] |
-| The final recurrent policies deplete more than half of the fully aggressive episodes | 54.2%, against 0.6% for the best checkpoints, `results_depletion.tex` |
+| Slide | Claim | Source |
+|---|---|---|
+| 2 | With nobody in charge, the lake becomes empty | 100%, 79.4%, 60.5%, 39.5%, 11.9% and 0.9% of capacity, with the harvesters of the episode in `report/figures/episode.pdf` |
+| 3 | With a medium fee, a normal person stops fishing, and a greedy person still catches fish, but fewer | If *K* is 100 fish, a mid-range ordinary harvester asks for 3 − 4.5τ and an aggressive one for 6 − 3τ (`fishery/populations.py`). Medium is τ = 1 and high is τ = 2 |
+| 4 | Starting at 30 percent, a very high fee first, so people barely fish and the fish rebound, and then a lower fee | The stock rule in the episode of `report/figures/episode.pdf`: a charge of 2.40 and a catch of 1.1% of capacity in the first step, then a charge of 0.74 and a stock of 57.6% at the start of each step. With no charge, 2.2% is left after one step and 0.2% after two |
+| 4 | People catch more fish over the long term than with no fee | Mean total harvest on the training mix over 200 steps: 24.75*K* with the stock rule and 0.79*K* with no charge, `experiments/results/eval_h200_summary.csv` |
+| 5 | It loses a few points for a very high fee, and a lot below 10 percent | At most 0.05 a step for the charge, and 1 a step for depletion. A good step earns about 0.1 |
+| 5 | About 5,000 games | 1 million steps for each training seed, at 200 steps an episode |
+| 6 | The stock rule is the one to beat, and the informed reference is the closest we have to an ideal | The stock rule beats our other baselines in all nine scenarios, and the informed reference has the highest mean return in eight, `experiments/results/eval_h200_summary.csv` |
+| 6 | With a typical group, they both do the same. If everybody is aggressive, the stock drops to 26 percent with the stock rule, and only to 50 percent with the informed reference | Our own controllers with mid-range harvesters and a stock of 60%. Typical group: both charge 0.60 and leave 49.8%. All aggressive: the stock rule still charges 0.60 and leaves 26.4%, and the informed reference charges 1.59 and leaves 50.2% |
+| 5, 7, 9 | Every episode has a new random group. Each harvester is aggressive with a chance of 25 percent in training, and 50, 75 and 100 percent in the main test | `sample_population` and the mixes `TRAINING`, `MIXED_50`, `AGGRESSIVE_HEAVY` and `AGGRESSIVE_ONLY` in `fishery/populations.py` |
+| 7 | On screen: 23 minutes and 5.7 hours per seed | 22.7 min and 5.7 h on average, `experiments/results/main_runs_*.json` |
+| 8 | All five are about as good as the two benchmarks halfway through, and then some drop again | Validation returns of 8.58 to 8.73 at 500,000 steps, and 2.1 to 8.6 at 1 million, `experiments/results/checkpoints_recurrent_ppo.csv`. The stock rule gets 8.65 and the informed reference 8.76, `pilots/results/baselines.json` |
+| 9 | When everybody's aggressive, PPO breaks down, and RecurrentPPO stays between the two benchmarks | 1.06 for PPO, and 6.41 < 6.81 < 7.64 for the other three, `report/tables/results_main.tex`. RecurrentPPO's lead over PPO is +5.75, 95% interval [+0.97, +12.82], `results_diffs.tex` |
+| 9 | PPO depletes the stock in 17 percent of those episodes, and RecurrentPPO in less than 1 percent | 17.4% and 0.6%, `results_depletion.tex` |
+| 10 | When everybody's aggressive, we can't say for sure that RecurrentPPO is better than the stock rule | +0.41, 95% interval [−0.10, +0.77], `results_diffs.tex` |
+| 10 | Three seeds beat the stock rule, and two came out just under it | 7.30, 7.23 and 6.81, then 6.40 and 6.32, against 6.41, `experiments/results/seed_means_h200.csv` |
+| 10 | They're all about the same in the five other tests | The stock rule, RecurrentPPO and the informed reference are within 0.23 of each other in every test. RecurrentPPO leads the stock rule by +0.06, +0.05, +0.15 and +0.11, with intervals just above zero, and is 0.04 behind from a depleted start [−0.32, +0.06], `experiments/results/stats_h200.csv` |
+| 11 | RecurrentPPO holds up only if we pick its best checkpoints | When everybody's aggressive, the last checkpoints deplete the stock in 54.2% of the episodes, against 0.6% for the best ones, `results_depletion.tex` |
 
-*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. OpenAI Codex reviewed both that evening, and Claude Code corrected them where its review was right. We edit them and speak the script ourselves.*
+*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. OpenAI Codex reviewed both that evening, and Claude Code corrected them where its review was right. On 2026-12-03, Claude Code rewrote both on Ahad's feedback, with the report's names on the slides and both benchmarks on every chart of our results. Ahad recorded Part 1 in their own words, and Claude Code matched the script and the slides to the recording. Claude Code also edits the video: it transcribes our recordings on Ahad's computer to find the cuts, takes out the mistakes and long pauses, removes the background noise with macOS's voice isolation, and lays the sound over the slides. The voices are ours, and none of them is generated.*
