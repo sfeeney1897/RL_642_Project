@@ -1,26 +1,53 @@
-% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
+% ============================================================================
+% How parameters were chosen: RL   Owner: Sean   Status: drafted Dec 2, Sean edits
+% --------------------------------------------------------------------------
+% Drafted by OpenAI Codex on 2026-12-02 at Ahad's request, then corrected and
+% completed by Claude Code. Checked against tuning/tune.py (the method, agreed on
+% Nov 27, and the search space, written once), tuning/results/ (the scores, the
+% choices and their reasons) and the defaults in the installed libraries.
+% ============================================================================
 \subsection{RL Hyperparameters}
 \label{sec:params-rl}
 
-We tried eight settings for each algorithm, including the default. Each alternative changed
-one factor. We kept the default unless the leading alternative beat it by more than two
-paired episode standard errors. We used $\gamma_G=0.99$ throughout, as specified in the
-proposal. The rollout sizes retained from the library defaults were 2{,}048 steps for PPO
-and 128 for RecurrentPPO. Both kept GAE $\lambda=0.95$ and a zero entropy coefficient.
-Table~\ref{tab:rl-tuning} gives the trials and their mean discounted returns on the same 200
-training-mix validation episodes. For feedforward PPO, two seeds per trial trained for one
-million steps. The default scored 8.70 and was retained. Recurrent training cost more, so
-its sweep used one seed and 300{,}000 steps per trial. A learning rate of $10^{-4}$ scored
-8.59, compared with 6.12 for the recurrent default. We carried that rate into the five main
-recurrent runs. The smaller search budget makes the recurrent tuning ranking more sensitive
-to its single seed.
+We tuned the two algorithms separately and changed one value at a time from the
+library's defaults, as in the pilot sweep. Each algorithm got eight trials: the
+defaults, and seven that change one value each. For both, the seven covered the
+learning rate (two values), the rollout length (two), the network size, the
+entropy coefficient and the GAE parameter. The values to try were first tries near
+the defaults, and we did not try combinations. The discount factor was not tuned,
+because our proposal fixed it at 0.99.
+
+A trial's score is the mean discounted return of its final policy on the 200
+validation episodes that the baselines were tuned on (the training mix, seeds
+10{,}100--10{,}299), averaged over its training seeds. We decided beforehand to
+keep the defaults unless the best trial beat them by more than two standard errors
+of the paired per-episode difference. Table~\ref{tab:rl-tuning} lists all 16
+trials.
+\begin{itemize}
+  \item \textbf{PPO:} each trial trained two seeds for one million steps each. No
+    trial beat the defaults, which scored 8.70, so we kept them: a learning rate of
+    $3 \times 10^{-4}$, rollouts of 2{,}048 steps, minibatches of 64, 10 epochs, a
+    clip range of 0.2, a GAE parameter of 0.95 and no entropy bonus.
+  \item \textbf{RecurrentPPO:} training is so much slower that, to fit our
+    compute, we cut each trial to one seed and 300{,}000 steps. A learning rate of
+    $10^{-4}$ scored 8.59, against 6.12 for the default of $3 \times 10^{-4}$, a
+    lead of $2.46 \pm 1.02$. We used it for the main runs and kept the other
+    defaults, which are PPO's except for rollouts of 128 steps and minibatches of
+    128.
+\end{itemize}
+The recurrent search is the weaker one, for two reasons. With one training seed,
+its standard error counts the variation between episodes but not between training
+runs. And 300{,}000 steps are too few to show the instability that appeared later
+in the main runs (Section~\ref{sec:methods}), so we know only that the lower rate
+is better early in training.
 
 \begin{table}[htbp]
   \centering
-  \caption{RL hyperparameter trials, one change at a time from SB3's defaults,
-    scored on validation seeds 10{,}100--10{,}299. $\pm$ is the standard error
-    of the paired per-episode difference from the default; $\star$ marks the
-    chosen trial.}
+  \caption{RL hyperparameter trials, scored on validation seeds
+    10{,}100--10{,}299. Each trial changes one value from the library's defaults,
+    and is named after that argument and its new value. $\pm$ is the standard error
+    of the paired per-episode difference from the default; $\star$ marks the chosen
+    trial.}
   \label{tab:rl-tuning}
   \fitwidth{\input{tables/rl_tuning}}
 \end{table}

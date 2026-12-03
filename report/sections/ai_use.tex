@@ -1,12 +1,31 @@
-% Authors: Ahad and Sean. Each author verifies the attribution before submission.
+% ============================================================================
+% AI use and code attribution               Owner: both   Due: Thu Dec 3
+% --------------------------------------------------------------------------
+% Course rules (the syllabus's "AI Statement" and course_context.txt):
+%   - Disclose every AI use: the tool and the purpose. Cite AI material that
+%     informed the work in the text and in the reference list
+%     (anthropic2026claudecode and openai2026codex in sample.bib).
+%   - Attribute all borrowed code. The modules' docstrings record what Claude
+%     Code and Codex wrote; no code is copied from elsewhere (checked Dec 1: no
+%     "adapted from" comments). SB3, sb3-contrib and Gymnasium are used as
+%     libraries, unmodified.
+% Checked Dec 2 (Claude): the simulator paragraph against git history. Ahad's
+%   own commits are 02e3a26 (requests, catch_and_allocate, regrowth,
+%   reward_terms), 2eec5ff (sample_population), 3b53a15 (_init_history, step),
+%   3b3d3d1 (the fleet-change schedule) and 0ad02a1 (the informed reference's
+%   methods). Codex's commits are 31e445b to 1d376a2 (PR #7) and 57f79d4 to
+%   ac222ff (PR #9). The README's "AI assistance" section says the same things,
+%   so change both together.
+% ============================================================================
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
 
-We used Claude Code~\cite{anthropic2026claudecode}, an AI coding assistant, on
-both tracks. The course project permits AI assistance with code and writing and
-requires the authors to validate what they submit and cite AI material that
-informed it. The course policy is available at
-\url{https://people.engr.tamu.edu/guni/csce642/policies.html}.
+\todo{Sean: check what this says about the learning track and your sections, and update it if you rewrite them. Both: make sure we have reviewed all of it and can explain any part, as it says below. Then delete this marker.}
+We used two AI coding assistants on this project, as the course's AI
+policy\footnote{\url{https://people.engr.tamu.edu/guni/csce642/policies.html}}
+allows, and we disclose it here: Claude Code~\cite{anthropic2026claudecode}, on
+both tracks from the start, and OpenAI Codex~\cite{openai2026codex}, for reviews,
+fixes and drafts on December~2.
 
 \paragraph{Code.} On the simulator track, Claude Code scaffolded the
 environment, the informed reference and their tests. Ahad then wrote the
@@ -22,33 +41,25 @@ direction. Each module's docstring says what an AI tool wrote.
 abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
 \ref{sec:baselines}, \ref{sec:params-env}, \ref{sec:discussion}
 and~\ref{sec:conclusion}, from our proposal and survey, the code and our result
-files. It also drafted our design notes, the README and the video's script,
-built the video's slides, and helped edit the rest of the text.
+files. Codex drafted Sections~\ref{sec:methods}, \ref{sec:setup},
+\ref{sec:params-rl} and~\ref{sec:results} and Appendix~\ref{app:h400} from our
+result files, and Claude Code corrected and completed those drafts. Claude Code
+also drafted our design notes, the README and the video's script, built the
+video's slides, and helped edit the rest of the text.
 
-\paragraph{Review.} On December 2, at Ahad's request, OpenAI
-Codex~\cite{openai2026codex}, another AI coding assistant, reviewed the project
-in two earlier passes. It changed how our statistics compare a governor's selected and final
-policies, which share a training seed, and made the main training script check a
-finished run's settings before reusing it, with tests for both. It also found
-one of our sources~\cite{ward1994entry}, and statements in the report, the
-video's script and the slides that were wrong or too strong. In its second
-review, it found that the tuning script could reuse a score made with other
-settings, that a rerun credited a reused model to newer code, and that a table
-cut off half steps. Claude Code checked all of these points against the
-simulator, the code and our result files, and made the corrections.
+\paragraph{Review.} On December~2, at Ahad's request, Codex reviewed the code, the
+report, the video's script and the slides in three rounds. It changed how our
+statistics compare a governor's selected and final policies, which share a
+training seed. It found that our training, tuning and evaluation scripts could
+reuse or replace results made with other settings, and that the simulator accepted
+some invalid inputs, and it fixed most of this itself, with tests. It also found
+one of our sources~\cite{ward1994entry}, a table that cut off half steps, and
+statements that were wrong or too strong. Claude Code checked every point and every
+change against the simulator, the code and our result files, and corrected what was
+still wrong.
 
-\paragraph{Repository audit and revisions.} At Ahad's request, OpenAI
-Codex~\cite{openai2026codex} audited the December 2 main branch. It drafted or
-revised the learned-governor methods, experimental setup, RL tuning, results
-and appendix using our saved run records. It corrected the description of the
-depleted starts, the comparison of horizons and the interpretation of memory.
-It revised the tuning cache, evaluation output protection, checkpoint
-tie-breaking, simulator input checks and figure code, and wrote regression tests.
-It ran the test suite and quick-start example, checked the tables and slides
-against our saved results, and independently replayed the non-learning controllers.
-The reported five-seed learned-policy results and their published intervals come
-from our original runs. The audit used their published summaries and did not
-repeat the full training runs or reconstruct missing paired intervals.
+We reviewed and tested all of it and can explain any part of it, and every
+number in this report comes from runs that we performed.
 
 \paragraph{Libraries.} Our learning code calls
 Stable-Baselines3~\cite{raffin2021sb3}, its

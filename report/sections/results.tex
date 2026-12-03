@@ -1,40 +1,96 @@
-% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
+% ============================================================================
+% Results                          Owner: Sean   Status: drafted Dec 2, Sean edits
+% --------------------------------------------------------------------------
+% Main claim (agreed Dec 1, reworded Dec 2): both governors match a tuned
+% stock-dependent rule on the training mix. Under zero-shot shifts to more
+% aggressive fleets, the recurrent governor stays close to the tuned rule and
+% almost never depletes the stock, while PPO's result depends on its training
+% seed. Neither clearly beats the rule under those shifts. All of it depends on the
+% checkpoint rule, which we chose after the runs.
+%
+% Drafted by OpenAI Codex on 2026-12-02 at Ahad's request, then corrected and
+% completed by Claude Code. Where the numbers come from:
+%   - returns, depletion rates, differences and 95% intervals:
+%     tables/results_main.tex, results_depletion.tex, results_diffs.tex,
+%     results_secondary.tex and best_vs_final.tex;
+%   - the returns of single training seeds: experiments/results/seed_means_h200.csv;
+%   - the frozen reference with aggressive entry (6.89, 7.0% depleted):
+%     experiments/results/eval_h200_summary.csv;
+%   - the stock that the rule holds with 75% aggressive fleets: the median over steps
+%     50-200 is 0.46K in the episodes that never recover (Claude's rerun, Dec 2).
+% ============================================================================
 \section{Results}
 \label{sec:results}
 
-On the training mix, RecurrentPPO scored 8.76, feedforward PPO 8.74, the tuned stock rule
-8.70 and the informed reference 8.82 (Table~\ref{tab:results-main}). Unless explicitly
-marked final, learned-policy results use each run's best training-mix validation checkpoint.
-The small in-distribution gaps grew as the fleet became more aggressive
-(Figure~\ref{fig:fleet-shift}).
+Returns are discounted, cover 200 steps and are averaged over the 500 held-out
+episodes and, for the governors, over five training seeds. Brackets hold 95\%
+intervals. Unless we say otherwise, a governor's results are those of the
+checkpoints that we chose on validation episodes (Section~\ref{sec:methods}).
 
-\paragraph{Entirely aggressive fleets.}
-The selected recurrent governor averaged 6.81 versus 1.06 for feedforward PPO. Their
-difference was $+5.75$, with a 95\% interval of $[+0.97,+12.82]$
-(Table~\ref{tab:results-diffs}). Depletion occurred in 0.6\% and 17.4\% of episodes,
-respectively. The stock rule scored 6.41 with zero depleted episodes. RecurrentPPO's
-estimated lead over that rule was $+0.41$, with an interval of $[-0.10,+0.77]$. The informed
-reference scored 7.64. Return rewards both harvest and stock protection, so a higher mean
-score can coexist with occasional depletion.
+\paragraph{Training mix.} Both governors match the tuned stock rule. RecurrentPPO
+returns 8.76, PPO 8.74 and the rule 8.70 (Table~\ref{tab:results-main}). There is
+little left to gain: the informed reference, which knows the fleet, returns 8.82.
 
-\paragraph{Other disturbances.}
-RecurrentPPO exceeded the stock rule by 0.15 points under recruitment shocks and 0.11 with
-aggressive entry. Against feedforward PPO its gain was 0.60 from depleted starts
-($[+0.09,+1.42]$), 0.27 under recruitment shocks ($[+0.14,+0.45]$) and 0.03 with demand
-noise ($[-0.02,+0.07]$). Under recruitment shocks the recurrent governor scored 8.17 against
-8.08 for the informed reference. A heuristic that aims for half-capacity escapement can be
-exceeded under the full welfare objective. The stock rule can sustain fish just below $K/2$
-and therefore miss the ten-step recovery criterion despite avoiding depletion
-(Table~\ref{tab:results-secondary}).
+\paragraph{More aggressive fleets.} This is where the two governors come apart
+(Figure~\ref{fig:fleet-shift}). As the share of aggressive harvesters rises from
+25\% to 100\%, RecurrentPPO's return falls from 8.76 to 6.81, and PPO's from 8.74 to
+1.06. With all-aggressive fleets, RecurrentPPO leads PPO by 5.75 $[0.97, 12.82]$
+(Table~\ref{tab:results-diffs}). It depletes the stock in 0.6\% of episodes, and PPO
+does in 17.4\% (Table~\ref{tab:results-depletion}).
 
-\paragraph{Selected checkpoints versus final policies.}
-All five recurrent validation peaks occurred between 400{,}000 and 600{,}000 steps
-(Figure~\ref{fig:learning-curves}). On entirely aggressive fleets, recurrent return fell
-from 6.81 for the selected policies to $-35.38$ for the final policies. Depletion rose from
-0.6\% to 54.2\%. Final feedforward PPO averaged $-9.89$ with 38.4\% depletion.
-Table~\ref{tab:best-vs-final} gives separate means and standard errors for both policies.
-The archived episode-level returns are needed to reconstruct a training-seed-paired interval
-for their difference. The longer-horizon check is in Appendix~\ref{app:h400}.
+PPO's average hides how much it depends on the training seed. On the training mix,
+its five seeds are within about 0.1 of each other. With all-aggressive fleets, two
+of them still return 6.53 and 6.30, two return 2.56 and 2.35, and one returns
+$-12.44$. RecurrentPPO's five seeds all return between 6.32 and 7.30.
+
+The tuned stock rule holds up as well. With all-aggressive fleets it returns 6.41
+and never depletes the stock. RecurrentPPO's lead over it is 0.41
+$[-0.10, 0.77]$, which is not clear: three of its seeds beat the rule, and the other
+two return slightly less. Its leads with 50\% and 75\% aggressive fleets are not
+clear either. PPO is clearly behind the rule with all-aggressive fleets, by 5.35
+$[0.55, 12.51]$. The informed reference returns 7.64 there, so it is still ahead of
+both governors.
+
+\paragraph{Other shifts.} The other scenarios change less
+(Figure~\ref{fig:other-scenarios}). RecurrentPPO's lead over the stock rule is clear
+but small with recruitment shocks (0.15 $[0.13, 0.18]$), after aggressive entry (0.11
+$[0.05, 0.15]$), from healthy starts (0.06 $[0.04, 0.08]$) and with demand noise (0.05
+$[0.01, 0.07]$). From depleted starts, the two are level ($-0.04$ $[-0.32, 0.06]$).
+Its lead over PPO is clear in two of these scenarios: from depleted starts (0.60
+$[0.09, 1.42]$) and with recruitment shocks (0.27 $[0.14, 0.45]$). With recruitment
+shocks, it even returns more than the informed reference, 8.17 against 8.08. That
+reference aims for the same escapement whatever the shocks, so it is not an upper
+bound (Section~\ref{sec:informed}).
+
+\paragraph{Aggressive entry.} Ignoring the change is costly. The frozen reference,
+which keeps acting on the fleet that started the episode, returns 6.89 and depletes
+the stock in 7.0\% of episodes, while the informed reference returns 8.60 and never
+depletes it. The governors and the stock rule are not told about the change either,
+but they lose little: PPO returns 8.50, RecurrentPPO 8.48 and the stock rule 8.37.
+
+\paragraph{Cost, catch and inequality.} On the training mix, both governors and the
+stock rule regulate almost as cheaply as the informed reference and catch almost as
+much, and the catch is spread about equally unevenly under all four, with a Gini
+coefficient near 0.48 (Table~\ref{tab:results-secondary}). Adaptive feedback spreads
+it more evenly (0.38), but at a higher intervention cost and with a slightly smaller
+catch. The stock rule's recovery share of 27.2\% with 75\% aggressive fleets looks
+alarming but is not. In most of those episodes, the rule holds the stock a little
+below $K/2$, which our definition does not count as recovered, and it never depletes
+it.
+
+\paragraph{Chosen and final policies.} These results depend on how we chose the
+policies. In every scenario, the final policies of both governors return less than
+the chosen ones, and RecurrentPPO's return far less (Table~\ref{tab:best-vs-final}).
+On the training mix, RecurrentPPO's final policies return 6.94 instead of 8.76. With
+all-aggressive fleets, they return $-35.38$ instead of 6.81, and deplete the stock in
+54.2\% of episodes instead of 0.6\%. PPO's final policies return 8.65 and $-9.89$ in
+those two scenarios. So with final policies, PPO would come out ahead of RecurrentPPO
+everywhere, and our main finding holds only for policies that were chosen on
+validation episodes.
+
+\paragraph{Longer episodes.} Over 400 steps, the ranking with all-aggressive fleets is
+the same, and neither governor's depletion rate rises in any scenario
+(Appendix~\ref{app:h400}).
 
 \begin{figure}[htbp]
   \centering
@@ -42,8 +98,9 @@ for their difference. The longer-horizon check is in Appendix~\ref{app:h400}.
   \caption{Zero-shot fleet shifts, on the same 500 held-out episodes per
     scenario. Left: mean discounted return as the share of aggressive
     harvesters grows (training: 25\%). Error bars are 95\% two-way bootstrap
-    intervals over training seeds and episodes; PPO had a between-seed standard deviation of 7.8 on the fully aggressive fleet. The dashed
-    line is the informed reference, which knows the fleet. Right: share of
+    intervals over training seeds and episodes. Small dots are individual
+    training seeds, and the arrow marks a PPO seed below the axis, at $-12.4$. The
+    dashed line is the informed reference, which knows the fleet. Right: share of
     episodes in which the stock fell below $S_{\mathrm{crit}}$.}
   \label{fig:fleet-shift}
 \end{figure}
@@ -51,20 +108,21 @@ for their difference. The longer-horizon check is in Appendix~\ref{app:h400}.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{other_scenarios.pdf}
-  \caption{The other scenarios: return minus the informed reference's, with
-    95\% two-way bootstrap intervals. When per-episode data are available, small dots show individual training seeds.
-    Positive values beat the informed reference, which is a reference, not an
-    upper bound.}
+  \caption{The training mix and the other scenarios: return minus the informed
+    reference's, with 95\% two-way bootstrap intervals. Small dots are individual
+    training seeds. Positive values beat the informed reference, which is a
+    reference, not an upper bound.}
   \label{fig:other-scenarios}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{learning_curves.pdf}
-  \caption{Validation return of the periodic checkpoints and final policy of each
-    training seed. Circles mark the selected policies and crosses mark the final policies. The
-    lines are the informed reference and the tuned stock rule on the same
-    validation seeds.}
+  \caption{Validation return of every saved policy of each training seed: a
+    checkpoint every 100{,}000 steps, and the final policy. Dots mark the policies
+    that we kept for evaluation, and crosses the final ones. The horizontal lines
+    are the informed reference and the tuned stock rule on the same validation
+    episodes.}
   \label{fig:learning-curves}
 \end{figure}
 
@@ -101,17 +159,16 @@ for their difference. The longer-horizon check is in Appendix~\ref{app:h400}.
     the share of episodes that recover (stock at or above $K/2$ for 10
     consecutive steps), the median recovery step, the Gini coefficient of
     cumulative harvest across harvester slots, and total catch. The stock
-    rule's low recovery share is an artifact of the metric: it holds the stock
-    just below $K/2$.}
+    rule's low recovery share with 75\% aggressive fleets comes from the
+    definition of recovery: it holds the stock a little below $K/2$.}
   \label{tab:results-secondary}
   \fitwidth{\input{tables/results_secondary}}
 \end{table}
 
 \begin{table}[htbp]
   \centering
-  \caption{Each seed's best validation checkpoint against its final policy
-    (mean $\pm$ total standard error). RecurrentPPO's final policies are
-    unstable.}
+  \caption{Each seed's best validation checkpoint against its final policy:
+    mean discounted return over 200 steps, $\pm$ the total standard error.}
   \label{tab:best-vs-final}
   \fitwidth{\input{tables/best_vs_final}}
 \end{table}

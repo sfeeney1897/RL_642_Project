@@ -1,45 +1,92 @@
-% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
+% ============================================================================
+% Experimental setup and evaluation  Owner: Sean   Status: drafted Dec 2, Sean edits
+% --------------------------------------------------------------------------
+% Drafted by OpenAI Codex on 2026-12-02 at Ahad's request, then corrected and
+% completed by Claude Code. Checked against fishery/scenarios.py (the scenarios),
+% experiments/evaluate.py (the episodes), evaluation/metrics.py (the metrics) and
+% experiments/stats.py (the intervals). The zero-catch episodes are in
+% experiments/results/eval_h200_summary.csv (zero_harvest_episodes).
+% ============================================================================
 \section{Experimental Setup}
 \label{sec:setup}
 
-Training sampled a new fleet at each reset. Each of its eight slots independently drew an
-aggressive harvester with probability 0.25. The fleet then stayed fixed, the simulator added
-no demand or recruitment noise, and the initial stock was uniform on $[0.2K,K]$.
+\paragraph{Training distribution.} Every training episode draws a new fleet and a
+new starting stock. Each of the eight harvesters is aggressive with probability
+0.25, and $S_0 \sim \mathcal{U}[0.2K, K]$. The fleet then stays fixed for the
+whole episode, and there is no demand noise and no recruitment shock.
 
-We evaluated each frozen controller in nine scenarios. The four fleet mixes used
-aggressive-harvester probabilities of 0.25 (training mix), 0.50, 0.75 and 1.00. Two varied
-the initial stock: healthy starts sampled $[0.8K,K]$, and depleted starts sampled
-$[0.1K,0.2K]$, below the training range except at its boundary. The remaining scenarios
-separately introduced demand noise ($\sigma=0.02$), mean-one recruitment shocks (log
-standard deviation 0.2) and aggressive entry. Other settings stayed at their training
-values. We tested 200-step and 400-step horizons on episode seeds 100{,}000--100{,}499.
-Within each scenario, every controller and every training seed saw the same episode seeds.
+\paragraph{Scenarios.} We froze every policy and evaluated it in nine scenarios.
+The first is the training mix itself, on new episodes. Each of the other eight
+changes one factor, and no controller was trained or tuned on any of them:
+\begin{itemize}
+  \item \textbf{More aggressive fleets} (three scenarios): each harvester is
+    aggressive with probability 0.50, 0.75 or 1.00.
+  \item \textbf{Healthy start:} $S_0 \sim \mathcal{U}[0.8K, K]$.
+  \item \textbf{Depleted start:} $S_0 \sim \mathcal{U}[0.1K, 0.2K]$, below the
+    training range.
+  \item \textbf{Demand noise:} every request is perturbed, with $\sigma = 0.02$.
+  \item \textbf{Recruitment shocks:} the regrown stock is multiplied by a random
+    factor with mean one and log-standard deviation 0.2.
+  \item \textbf{Aggressive entry:} the fleet changes in the middle of the episode
+    (Section~\ref{sec:stretch}).
+\end{itemize}
+In each scenario, every controller plays the same 500 held-out episodes (seeds
+100{,}000--100{,}499), which we did not use for training, the pilots, tuning or
+checkpoint selection. An episode's seed fixes its fleet, its starting stock and
+any noise, whatever the controller does, so we can compare controllers episode by
+episode. The governors act deterministically, with the mean of their action
+distribution. The main evaluation lasts 200 steps per episode, like training. A
+second one lasts 400, to catch depletion that comes late
+(Appendix~\ref{app:h400}).
 
-\paragraph{Metrics.}
-The main outcome was the discounted sum of the governor's rewards ($\gamma=0.99$). An
-episode counted as depleted if its post-growth stock fell below $0.1K$ after any action. We
-also measured cumulative intervention cost, total harvest and the Gini coefficient of
-cumulative harvest across the eight slots. When a newcomer takes a slot, its catch
-contributes to that slot's total. Zero-catch episodes are flagged separately because their
-Gini is undefined. Recovery time was the first stock observation at or above $K/2$ starting
-a run of ten consecutive such observations. We report the share recovering and summarize
-recovery time among those that recovered.
+\paragraph{Metrics.} Our main metric is the \textbf{discounted return},
+$\sum_t \gamma_G^t R_t$ with $\gamma_G = 0.99$. We also report:
+\begin{itemize}
+  \item \textbf{Depletion rate:} the share of episodes in which any step ends with
+    $S_{t+1} < S_{\mathrm{crit}}$, the event that the reward penalizes. The
+    starting stock does not count.
+  \item \textbf{Intervention cost:} the undiscounted sum of $c\,\tau_t/\tau_{\max}$.
+  \item \textbf{Recovery:} an episode recovers at the first step from which the
+    stock stays at or above $K/2$ for ten consecutive steps. We report the share
+    of episodes that recover, so the ones that do not are counted rather than
+    dropped, and the median recovery step of those that do. We measure recovery in
+    every episode, not only after depleted starts, so one that starts above $K/2$
+    and stays there recovers at step 0.
+  \item \textbf{Harvest inequality:} the Gini coefficient of cumulative catch
+    across the eight harvester slots, next to the total catch. After a fleet
+    change, a newcomer's catch counts toward the slot that it took over. An
+    episode without any catch has no Gini coefficient, so we count those
+    separately. They happened only under the constant charge, in at most 81 of a
+    scenario's 500 episodes: the tuned charge, 1.45, is higher than the charge at
+    which every ordinary harvester and some aggressive ones stop fishing.
+\end{itemize}
 
-\paragraph{Uncertainty.}
-We averaged held-out returns within each training seed and then across seeds. For return
-differences, we paired controllers by episode. We report separate standard errors across
-training seeds and across episodes, their root-sum-square total, and 95\% percentile
-intervals from 10{,}000 bootstrap replicates. Each replicate resamples episode IDs jointly
-across compared policies. The published between-algorithm intervals resample the two sets of
-fitted policies separately. The algorithms used the same five numeric seeds for simulator
-resets, so a bootstrap that also pairs those training worlds would be a useful sensitivity
-check. A selected and a final policy from the same run share a training seed and must be
-resampled together. These intervals describe each comparison separately. Five training seeds
-give limited precision when policies differ widely across runs.
+\paragraph{Uncertainty.} Our design is crossed: all five training seeds of a
+governor play the same 500 episodes. For every mean, and for every difference
+between two controllers, we compute a \emph{seed} standard error from the spread
+of the five per-seed means, and an \emph{episode} standard error from the spread
+of the 500 per-episode values, each averaged over the seeds. The total standard
+error is the root of the sum of their squares. Differences are paired by episode,
+which removes the variation that the controllers share. Our 95\% intervals are
+percentile intervals from a two-way bootstrap with 10{,}000 replicates, each of
+which resamples the training seeds and the episodes. For a difference between the
+two governors, which we trained separately, it resamples each governor's seeds
+separately. The baselines and the references have no training seeds, so only the
+episodes vary.
 
-\subsection{Aggressive Entry}
+We call a difference \emph{clear} when its 95\% interval excludes zero. With five
+training seeds, the seed part of every interval is rough. The intervals describe
+one comparison at a time, and we did not adjust them for the number of
+comparisons.
+
+\subsection{Aggressive Entry: Our Stretch Goal}
 \label{sec:stretch}
-At step 100 each fleet slot independently received a replacement with probability 0.5. All
-newcomers were aggressive and stayed for the rest of the episode. The governor received no
-signal identifying the change. Comparing a reference that can read the new fleet with one
-that retains the initial fleet measures the cost of ignoring turnover.
+
+Our proposal's stretch goal was an unannounced change of the fleet during an
+episode, and it became the ninth scenario. At step 100, each harvester leaves with
+probability 0.5, and an aggressive newcomer takes its place for the rest of the
+episode. Nothing tells the governor about the change. It can notice only that the
+stock and the catch respond differently. Training has no fleet changes, so this
+test is zero-shot too. The frozen reference (Section~\ref{sec:informed}) keeps
+acting on the fleet that started the episode, so the informed reference's lead
+over it measures what ignoring the change costs.

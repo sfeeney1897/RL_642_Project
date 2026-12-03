@@ -1,16 +1,27 @@
-% Owner: Sean. OpenAI Codex adapted these draft sections at Ahad’s request on December 2.
+% ============================================================================
+% Appendix: the 400-step evaluation   Owner: Sean   Status: drafted Dec 2, Sean edits
+% --------------------------------------------------------------------------
+% Drafted by OpenAI Codex on 2026-12-02 at Ahad's request, then corrected and
+% completed by Claude Code. The numbers are in tables/results_*_h400.tex, and the
+% depletion rates of all 11 controllers in experiments/results/eval_h200_summary.csv
+% and eval_h400_summary.csv.
+% ============================================================================
 \section{The 400-Step Evaluation}
 \label{app:h400}
 
-The ranking on entirely aggressive fleets persisted at 400 steps. The informed reference
-scored 8.67, selected RecurrentPPO 7.73, the stock rule 7.25 and selected feedforward PPO
-1.29. Over all nine scenarios the reported depletion percentages of the two selected
-governors stayed the same as at 200 steps. Some baseline risks increased during the
-additional seasons. Under recruitment shocks the adaptive rule's depletion rate rose from
-8.0\% to 14.4\%, and the constant charge's rate rose from 9.4\% to 11.8\%. Nine of the 99
-controller--scenario depletion rates rose over the extra 200 steps. On all-aggressive
-fleets, the selected recurrent governor led PPO by $+6.44$ $[+1.05,+14.40]$ and the stock
-rule by $+0.48$ $[-0.09,+0.90]$.
+A fishery can look healthy for 200 steps and collapse later. So we repeated the whole
+evaluation with episodes of 400 steps, twice as long as in training, on the same 500
+held-out seeds. The ranking with all-aggressive fleets did not change: the informed
+reference returns 8.67, RecurrentPPO 7.73, the stock rule 7.25 and PPO 1.29.
+RecurrentPPO leads PPO by 6.44 $[1.05, 14.40]$ and the stock rule by 0.48
+$[-0.09, 0.90]$, so the first lead is clear and the second still is not.
+
+The extra 200 steps depleted few more fisheries, and none under the governors'
+chosen policies or the stock rule. The first 200 steps are the same as before, so a
+depletion rate can only rise. Over our 11 controllers and references and nine
+scenarios, nine of the 99 rates did, mostly with recruitment shocks. There, the
+adaptive rule's rate rose from 8.0\% to 14.4\%, the largest increase, and the constant
+charge's from 9.4\% to 11.8\%.
 
 \begin{table}[htbp]
   \centering

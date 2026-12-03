@@ -20,7 +20,7 @@
 \section{Discussion}
 \label{sec:discussion}
 
-Below, we call a difference clear when its 95\% interval excludes zero.
+As before, a difference is clear when its 95\% interval excludes zero.
 
 \subsection{Merits}
 
@@ -30,13 +30,13 @@ rule whose three parameters came from a search over 260 combinations. On the
 training mix, PPO returns 8.74 and RecurrentPPO 8.76, against 8.70 for the stock
 rule and 8.82 for the informed reference (Table~\ref{tab:results-main}).
 
-\paragraph{The recurrent governor held up zero-shot.} It depleted the stock in at most 0.6\% of episodes in every scenario
-(Table~\ref{tab:results-depletion}). It beat the tuned rule by a small but clear
-margin, between 0.05 and 0.15, in five of the nine: the training mix, healthy
-starts, demand noise, recruitment shocks and aggressive entry
-(Table~\ref{tab:results-diffs}). With recruitment shocks it even beat the
-informed reference (8.17 against 8.08), which knows the fleet but holds the same
-target whatever the shocks.
+\paragraph{The recurrent governor held up zero-shot.} It depleted the stock in at
+most 0.6\% of episodes in every scenario (Table~\ref{tab:results-depletion}). It
+beat the tuned rule by a small but clear margin, between 0.05 and 0.15, in five of
+the nine: the training mix, healthy starts, demand noise, recruitment shocks and
+aggressive entry (Table~\ref{tab:results-diffs}). With recruitment shocks it even
+beat the informed reference (8.17 against 8.08), which knows the fleet but holds
+the same target whatever the shocks.
 
 \paragraph{The comparison is controlled.} Every controller acts through the same
 charge on the same 500 held-out episodes. We tuned the baselines and the
@@ -64,14 +64,13 @@ there.
 Our proposal expected feedforward PPO to suffice for simple deterministic
 responses, and memory to help under noisy responses or changing populations. The
 results support part of that. PPO did suffice on the training mix, where the
-recurrent governor's lead is only 0.02 $[-0.02, +0.06]$. The recurrent configuration had an uncertain
-lead with demand noise, where the difference is 0.03 $[-0.02, +0.07]$, and after
-aggressive entry, where it is $-0.03$ $[-0.09, +0.02]$. Its clearest advantage came
-when the fleet was far from the training mix from the start, most of all with
-all-aggressive fleets ($+5.75$ $[+0.97, +12.82]$), and in two conditions we had
-not predicted:
-from depleted starts ($+0.60$ $[+0.09, +1.42]$) and with recruitment shocks
-($+0.27$ $[+0.14, +0.45]$).
+recurrent governor's lead is only 0.02 $[-0.02, +0.06]$. But the recurrent governor
+had no clear lead with demand noise, where the difference is 0.03
+$[-0.02, +0.07]$, or after aggressive entry, where it is $-0.03$ $[-0.09, +0.02]$.
+It was clearly ahead when the fleet was far from the training mix from the start,
+most of all with all-aggressive fleets ($+5.75$ $[+0.97, +12.82]$), and in two
+conditions we had not predicted: from depleted starts ($+0.60$ $[+0.09, +1.42]$)
+and with recruitment shocks ($+0.27$ $[+0.14, +0.45]$).
 
 We did not test why, and memory is not the only difference between the two
 governors. Each has its own network, inputs and hyperparameters: the recurrent
@@ -106,12 +105,12 @@ performance across random seeds~\cite{haarnoja2018sac}.
 We kept to the five seeds we had planned and, to fit the compute, cut each of the
 recurrent governor's tuning trials to one seed and 300{,}000 steps, against two
 seeds and a million steps for PPO's. With five seeds, the seed part of our
-intervals is wide and only approximate. On the three more aggressive mixes, neither governor clearly beats
-the tuned rule. With all-aggressive fleets, the recurrent governor's lead is 0.41
-$[-0.10, +0.77]$, and the informed reference is still ahead of it by 0.83 $[0.46,
-1.36]$. The rule, meanwhile, never depleted the stock in any scenario, took
-minutes to tune and can be explained in a sentence. A regulator facing a fishery
-like this one would have good reasons to prefer it.
+intervals is wide and only approximate. On the three more aggressive mixes,
+neither governor clearly beats the tuned rule. With all-aggressive fleets, the
+recurrent governor's lead is 0.41 $[-0.10, +0.77]$, and the informed reference is
+still ahead of it by 0.83 $[0.46, 1.36]$. The rule, meanwhile, never depleted the
+stock in any scenario, took minutes to tune and can be explained in a sentence. A
+regulator facing a fishery like this one would have good reasons to prefer it.
 
 \paragraph{The fishery is simple.} The harvesters follow fixed response rules, so
 they cannot learn to game the charge as the workers in the AI Economist learn to
