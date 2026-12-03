@@ -5,8 +5,7 @@
 % survey's Problem Formulation section (our Nov 9 text), updated to what we
 % built. Every value matches fishery/config.py and fishery/populations.py on
 % main (882b02e). The feasibility numbers come from
-% pilots/results/scenarios.json. Ahad reviews it. Before submitting, rerun
-% `pytest -q` and update the test count in the last paragraph (278 on Dec 1).
+% pilots/results/scenarios.json.
 % Covered elsewhere on purpose: how each value was chosen (Section~\ref{sec:params}),
 % the evaluation scenarios (Section~\ref{sec:setup}), and the baselines
 % (Section~\ref{sec:baselines}).
@@ -37,19 +36,19 @@ the charge says something about the hidden fleet. At each time step $t$:
     \item the actual catch is allocated, and the fish left in the water regrow;
     \item the governor receives its reward and its next observation.
 \end{enumerate}
-Figure~\ref{fig:episode} shows what is at stake in one episode. With no charge, the
-stock collapses within a few steps and never recovers. Good controllers charge
-heavily while the stock is low, then hold it near the level at which it
-regrows fastest.
+Figure~\ref{fig:episode} shows what is at stake in one episode. With no charge, stock falls from $0.30K$ to about $0.0224K$ after
+one step, crossing the depletion threshold. The informed rule targets post-harvest
+escapement of $0.5K$. At that point regrowth adds $0.125K$, so the next
+season starts near $0.625K$.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{episode.pdf}
   \caption{One episode of the training mix from $S_0 = 0.3K$ (seed 10{,}300,
     not one of the evaluation episodes): stock (top) and charge (bottom) under four
-    controllers. With no charge, the stock collapses within a few steps. The
-    informed reference and the tuned stock rule charge heavily while the stock
-    is low, then hold it near the level where it regrows fastest. The tuned
+    controllers. With no charge, stock falls below $0.1K$ after the first step. The informed
+    reference and the tuned stock rule charge heavily while stock is low. The
+    stock plotted at each season's start includes the previous season's regrowth. The tuned
     constant charge over-conserves.}
   \label{fig:episode}
 \end{figure}
@@ -272,4 +271,4 @@ We also checked that every evaluation scenario allows both outcomes. On 200
 preview episodes per scenario (seeds 10{,}300--10{,}499), no charge depleted
 the stock in every episode. Holding the full charge from $S_0 = 0.2K$ brought
 the stock back to at least $K/2$ for 10 consecutive steps in every episode.
-So recovery is feasible in all of them, including the all-aggressive fleet. Our test suite has 278 tests, and all pass.
+So recovery is feasible in all of them, including the all-aggressive fleet.

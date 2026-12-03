@@ -1,33 +1,6 @@
-% ============================================================================
-% AI use and code attribution               Owner: both   Due: Thu Dec 3
-% --------------------------------------------------------------------------
-% Course rules (the syllabus's "AI Statement" and course_context.txt):
-%   - Disclose every AI use: the tool and the purpose. Cite AI material that
-%     informed the work in the text and in the reference list
-%     (anthropic2026claudecode in sample.bib).
-%   - Attribute all borrowed code. The modules' "AI use:" docstrings record
-%     what Claude Code wrote; no code is copied from elsewhere (checked
-%     Dec 1: no "adapted from" comments). SB3, sb3-contrib and Gymnasium are
-%     used as libraries, unmodified.
-%   - Check every claim in the draft below against git history: who wrote what.
-% ============================================================================
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
 
-\todo{Check every claim here, then delete this marker.}
-We used Claude Code~\cite{anthropic2026claudecode}, an AI coding assistant, on
-both tracks of this project, as the course's AI policy allows, and we disclose
-it here. On the simulator track, Claude Code scaffolded the environment and its
-tests, and from November 25 it wrote the pilot, tuning, controller and scenario
-code, with Ahad writing parts of the fleet-change schedule and the informed
-reference. On the learning track, it wrote the training, tuning, evaluation,
-statistics and figure code at Sean's direction. It also drafted design notes,
-set up this report's structure, drafted Sections~\ref{sec:intro},
-\ref{sec:formulation}, \ref{sec:baselines} and~\ref{sec:params-env} from our
-proposal, the code and our result files, drafted the script and built
-the slides for our video, and helped edit the rest of the text. We reviewed and tested
-all of it, can explain any part of it, and every number in this report comes
-from runs we performed. Each module's docstring records whether Claude Code
-wrote it. Our learning code calls Stable-Baselines3~\cite{raffin2021sb3}, its
-RecurrentPPO~\cite{sb3contrib_recurrentppo} and Gymnasium~\cite{gymnasium_docs}
-as libraries, unmodified; we copied no code from other sources.
+Claude Code~\cite{anthropic2026claudecode} assisted with both project tracks. The repository's module docstrings and design notes record its use on the simulator, controllers, pilots, training, evaluation, statistics and plots. The project records credit Ahad with parts of the fleet-change schedule and the informed reference, and describe the training and evaluation code as developed at Sean's direction. Claude Code also drafted report material from the proposal and results, the recording script and the original slides.
+
+At Ahad's request, OpenAI Codex~\cite{openai2026codex} reviewed the repository, checked numerical summaries against the experiment outputs, edited the report, deck and script, added reproduction instructions and revised the checkpoint comparison and training-run reuse checks with regression tests. The numerical findings are from the project's recorded simulations. The implementation uses Gymnasium~\cite{gymnasium_docs,towers2024gymnasium}, Stable-Baselines3~\cite{raffin2021sb3} and sb3-contrib~\cite{sb3contrib_recurrentppo} as libraries.

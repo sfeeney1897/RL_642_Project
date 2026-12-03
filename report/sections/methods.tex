@@ -1,40 +1,8 @@
-% ============================================================================
-% Learned governors (methods)               Owner: Sean   Draft due: Wed Dec 2
-% --------------------------------------------------------------------------
-% Starts from the survey's "Algorithm Choice" (Nov 9). Sources: training/train.py,
-% experiments/main_runs.py, experiments/select_checkpoints.py,
-% experiments/results/main_runs_*.json and checkpoints_*.json. To do:
-%   - The two governors: SB3 PPO with MlpPolicy on the 5-step history (11
-%     inputs), and sb3-contrib RecurrentPPO with MlpLstmPolicy on one step (3
-%     inputs). Same algorithm, so a difference isolates memory.
-%   - Training: seeds 0-4 of each at 1M env steps (matched budgets), checkpoints
-%     every 100k steps. Wall-clock per seed, with each algorithm's five seeds
-%     running in parallel on Sean's 12-core PC: PPO 1,360 s (0.38 h),
-%     RecurrentPPO 20,440 s (5.7 h), 15x as long (main_runs_*.json).
-%   - The picks: PPO's best checkpoints fall between 100k and 800k steps,
-%     RecurrentPPO's all between 400k and 600k (checkpoints_*.json).
-%   - Checkpoint selection: each seed's best validation return on the training
-%     mix (seeds 10,100-10,299), for both governors. Decided after the runs,
-%     because RecurrentPPO's final policies swung between checkpoints; say so
-%     plainly. The final policies are reported too (Table~\ref{tab:best-vs-final}).
-%   - Hyperparameters: point to Section~\ref{sec:params-rl}.
-%   - The facts above were checked against the code and results (Claude, Dec 1).
-% ============================================================================
 \section{Learned Governors}
 \label{sec:methods}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+Both governors set one continuous charge. Feedforward PPO uses the Stable-Baselines3 \texttt{MlpPolicy}~\cite{schulman2017ppo,raffin2021sb3}. Its 11 inputs are current stock and the previous five realized catches and charges. RecurrentPPO uses the sb3-contrib \texttt{MlpLstmPolicy}~\cite{sb3contrib_recurrentppo} with three inputs: stock, the latest catch and the latest charge. Its LSTM state is carried through an episode and reset at the next one. Neither policy sees individual harvester parameters. Section~\ref{sec:params-rl} describes tuning.
 
-PPO is a practical starting point because it supports our
-continuous one-dimensional action and has an established
-implementation~\cite{schulman2017ppo,raffin2021sb3}. We expect simulation steps
-to be inexpensive, making its on-policy sampling requirements
-manageable for the initial environment.
+For each algorithm we trained seeds 0 through 4 with a budget of one million environment steps per seed and a discount factor of 0.99. The implementations finish a rollout before stopping, so the realized step count can slightly exceed the budget. Each run used one CPU thread, with the five seeds of an algorithm run concurrently on the same machine. Average training time was about 1{,}360 seconds per seed for PPO and 20{,}440 seconds for RecurrentPPO.
 
-We will compare feedforward PPO with a five-step history
-against RecurrentPPO~\cite{sb3contrib_recurrentppo}. Our hypothesis is
-that feedforward PPO may suffice for simple deterministic
-responses, while recurrent memory may help under noisy
-responses or changing populations. We will compare them
-under matched environment-step budgets and report training
-time as well as performance.
+We originally planned to use the final policies. After seeing late-training instability, we compared checkpoints saved every 100{,}000 steps and the final model on the training mix. For each seed and algorithm, we kept the policy with the highest mean discounted return on validation seeds 10{,}100--10{,}299, breaking ties in favor of the later policy. These validation episodes were also used for tuning. Both the selected policies and the final policies were then evaluated deterministically on separate held-out episodes. Figure~\ref{fig:learning-curves} shows the selection, and Table~\ref{tab:best-vs-final} reports both outcomes.

@@ -1,9 +1,11 @@
-% ============================================================================
-% Abstract                                  Owner: both   Draft: Wed Dec 2 evening
-% --------------------------------------------------------------------------
-% About 150-200 words: the problem, what we built, how we tested it, and the
-% main claim with its key numbers (both at the top of sections/results.tex).
-% ============================================================================
 \begin{abstract}
-\todo{Write the abstract together (Wed evening).}
+Can one catch charge protect a shared fishery when the regulator cannot see who is fishing?
+We trained two reinforcement-learning governors in a simulator with eight harvesters, each following a fixed demand rule.
+A feedforward PPO policy received five steps of catch and charge history. A recurrent PPO policy received one step and maintained an LSTM state.
+We froze both policies and evaluated five training seeds per algorithm on 500 held-out episodes in each of nine scenarios.
+On the training distribution, mean discounted returns were 8.74 for feedforward PPO, 8.76 for RecurrentPPO and 8.70 for a tuned stock rule.
+On entirely aggressive fleets, the validation-selected recurrent policies scored 6.81 against 1.06 for feedforward PPO.
+Their 0.41-point lead over the stock rule had a 95\% interval of $[-0.10,0.77]$.
+Checkpoint choice affected depletion. Recurrent policies depleted an entirely aggressive fishery in 0.6\% of episodes at selected checkpoints and 54.2\% at the end of training.
+The results show where the selected recurrent governor generalized and how easily further training erased that gain.
 \end{abstract}

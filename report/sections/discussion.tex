@@ -1,40 +1,10 @@
-% ============================================================================
-% Discussion: strengths and weaknesses      Owner: both   Draft: Wed Dec 2 evening
-% --------------------------------------------------------------------------
-% The course asks for the good and the bad points, related to the course readings.
-% Strengths:
-%   - Learned from scratch, with no model of the fishery and no knowledge of the
-%     fleet, to match a carefully tuned rule.
-%   - With memory, robust zero-shot: <= 0.6% of episodes depleted in every scenario.
-%   - A controlled design: every controller plays the same episodes, everything
-%     is tuned on the same validation seeds, every shift is zero-shot for all,
-%     and the error bars separate seed from episode variation.
-% Why a stock rule is hard to beat here: the stock carries most of the
-%   information. The pilots' fleet-blind rule came within 0.11 of the informed
-%   reference in-distribution; knowing the fleet pays mainly under the shift
-%   (informed minus stock rule: 0.12 on the training mix, 1.23 at 100% aggressive).
-% Weaknesses:
-%   - RecurrentPPO training is unstable (final policies 6.94 +- 1.18), and the
-%     checkpoint rule was chosen after the runs. Relate to Ni et al. (recurrent
-%     on-policy RL is fragile; they suggest off-policy TD3/SAC).
-%   - About 15x the training time of PPO (20,440 s vs 1,360 s per seed, with
-%     each algorithm's five seeds running in parallel on the same PC).
-%   - 5 seeds give wide seed intervals; RecurrentPPO's tuning was cut to 1 seed
-%     x 300k steps.
-%   - No significant win over the tuned rule under the shift, and the informed
-%     reference still leads by 0.83 at 100% aggressive.
-%   - Scripted harvesters (no strategic response), deterministic training
-%     dynamics, one fishery model.
-% The proposal's hypothesis (memory helps with noisy responses or changing
-%   populations), partly supported. RecPPO - PPO is clearly positive at 100%
-%   aggressive (+5.75 [+0.97, +12.82]), with recruitment shocks (+0.27 [+0.14,
-%   +0.45]) and from depleted starts (+0.60 [+0.09, +1.42]), but memory gave
-%   no help with demand noise (+0.03 [-0.02, +0.07]) or aggressive entry
-%   (-0.03 [-0.09, +0.02]).
-% Future work: the DP reference, the sensitivity sweeps and linear benefit,
-%   off-policy recurrent agents, broader training mixes, learning harvesters.
-% ============================================================================
 \section{Discussion}
 \label{sec:discussion}
 
-\todo{Write together from the list at the top of this file.}
+Stock carried enough information for a simple rule to regulate the usual fleet. The informed reference's lead over the tuned stock rule grew from 0.12 points on the training mix to 1.23 on entirely aggressive fleets. A price based on stock alone cannot distinguish two fleets with different demand at that price. The selected recurrent policy recovered some of this gap, yet its advantage over the stock rule on entirely aggressive fleets remained uncertain. Its advantage over feedforward PPO was clearer, particularly where some feedforward training seeds failed.
+
+The benefit varied with the disturbance. Compared with feedforward PPO, RecurrentPPO gained 0.60 points from depleted starts and 0.27 under recruitment shocks. The intervals for demand noise and aggressive entry both included zero. We can compare these two trained governors directly, but they differ in observation window, rollout settings, learning rate and tuning budget as well as recurrence. To identify the contribution of memory, a follow-up could match observations and tuning budgets, then reset or remove the recurrent state during evaluation. This distinction matters in light of prior work on the sensitivity of recurrent RL to training choices~\cite{ni2022recurrent}.
+
+Reliability was the main practical limitation. The recurrent runs took about 15 times as long per seed and their later checkpoints could perform poorly. We chose the checkpoint rule after seeing instability. Using fresh test episodes protects the held-out comparison, but a prospective replication should fix the selection rule in advance and use more training seeds. An informed dynamic-programming policy for the full welfare objective would also measure how much improvement remains possible beyond the escapement reference.
+
+All results describe one simulated stock with known growth dynamics during training and harvesters that follow scripted demand. A vessel in a real fishery can change effort, leave, enter or respond strategically to the regulator. The entry scenario isolates one population change. It cannot establish how a learned charge would affect a fleet that chooses whether to participate.

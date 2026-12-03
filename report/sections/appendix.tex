@@ -1,12 +1,7 @@
-% ============================================================================
-% Appendix: the 400-step evaluation         Owner: Sean   Optional
-% --------------------------------------------------------------------------
-% Same ranking and depletion rates as at 200 steps (PR #4). One paragraph.
-% ============================================================================
 \section{The 400-Step Evaluation}
 \label{app:h400}
 
-\todo{One paragraph: the same ranking and depletion rates as at 200 steps.}
+The ranking on entirely aggressive fleets persisted at 400 steps. The informed reference scored 8.67, selected RecurrentPPO 7.73, the stock rule 7.25 and selected feedforward PPO 1.29. Over all nine scenarios the reported depletion percentages of the two selected governors stayed the same as at 200 steps. Some baseline risks increased during the additional seasons. Under recruitment shocks the adaptive rule's depletion rate rose from 8.0\% to 14.4\%, and the constant charge's rate rose from 9.4\% to 11.8\%. The longer horizon therefore exposed late failures that the shorter evaluation could miss.
 
 \begin{table}[htbp]
   \centering
