@@ -7,18 +7,17 @@ The course asks for a video of 5 minutes or less, in mp4, that summarizes the pr
 - **Sean reads Part 2:** the two governors, how we tested them, the results and the takeaways.
 - **We record separately.** Ahad records Part 1 on his own and sends the file to Sean. Sean records Part 2, joins the two parts, exports an mp4, and uploads it.
 
-Each block names the slide that's on screen while you speak. The figures are already in `report/figures/`. The slide deck is built from them on Wed Dec 2.
+Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, a copy of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where they can be edited and where the spoken lines below are the speaker notes. The deck's charts are redrawn from our result files, because the report's figures are sized for a page.
 
 ## How to record your part
 
 - **Screen-record over the slides.** On a Mac:
   1. Open QuickTime Player, then choose File → New Screen Recording.
   2. Under Options, pick your microphone.
-  3. Show the slides full screen, and record the whole screen.
+  3. Open `video/slides.pdf` in Preview, choose View → Slideshow, and record the whole screen. The arrow keys change slides.
   4. To save, choose File → Export As → 1080p.
 
-  On Windows, the Xbox Game Bar (Win + G) records the screen the same way.
-- **If the slides aren't ready yet,** record your voice alone instead (QuickTime: File → New Audio Recording). The slide names below tell the editor when to change slides.
+  On Windows, open the PDF full screen (in Edge, press F11). The Xbox Game Bar (Win + G) records the screen the same way.
 - **Read the whole script out loud once before you record.** Part 1 should take 2:10–2:25.
   - If you run long, drop the sentences marked *(cut if long)*.
   - Don't speed up.
@@ -33,7 +32,7 @@ Each block names the slide that's on screen while you speak. The figures are alr
 
 ### Slide 1: Title
 
-On screen: the title, both names, CSCE 642.
+On screen: the title, both names, CSCE 642, and one fish stock with a well-set charge and with no charge.
 
 > Hi, I'm Ahad Hussain. With Sean Feeney, our project asks one question: can a reinforcement-learning governor manage a shared resource for self-interested agents, including agents unlike any it saw in training?
 
@@ -48,7 +47,7 @@ On screen:
 
 ### Slide 3: Why it's sequential
 
-On screen: `report/figures/episode.png`, one episode under four controllers.
+On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`.
 
 > The problem is sequential: the fish left in the water regrow, so today's charge shapes tomorrow's stock. In this episode, with no charge, the stock collapses within a few steps. Good controllers charge heavily while the stock is low, then hold it near the level where it regrows fastest.
 
@@ -56,18 +55,17 @@ On screen: `report/figures/episode.png`, one episode under four controllers.
 
 On screen:
 - a Gymnasium environment, with 200-step episodes;
-- a new fleet each episode: each harvester is ordinary (75%) or aggressive (25%);
+- a new fleet each episode: each harvester is ordinary (75%) or aggressive (25%), with a chart of what each type asks for as the charge rises;
 - the reward: welfare from the catch, minus a charging cost, minus a depletion penalty;
-- the parameters, set by logged pilot runs (for example, a maximum charge of 3).
+- the key parameters, set by logged pilot runs (for example, a maximum charge of 3).
 
-> We built the fishery as a Gymnasium environment. Each 200-step episode draws a new fleet, each harvester ordinary with 75 percent probability, otherwise aggressive. The reward is the harvesters' average log benefit from their catch, minus a small cost for charging and a penalty if the stock falls below 10 percent of capacity. *(cut if long)* Logged pilot runs set the remaining parameters, such as a maximum charge of 3.
+> We built the fishery as a Gymnasium environment. Each 200-step episode draws a new fleet, each harvester ordinary with 75 percent probability, otherwise aggressive. The reward is the harvesters' average log benefit from their catch, minus a small cost for charging and a penalty if the stock falls below 10 percent of capacity. *(cut if long)* Logged pilot runs set the key parameters, such as a maximum charge of 3.
 
 ### Slide 5: The baselines
 
 On screen:
-- the four baselines: no charge, a constant charge, a stock rule and adaptive feedback, the last three tuned on validation episodes;
-- the informed reference, which knows the fleet;
-- "Training mix: the stock rule is within about 0.1 of the informed reference."
+- a table of the four baselines (no charge, a constant charge, a stock rule and adaptive feedback) and the informed reference, which knows the fleet;
+- each one's number of tuning trials and its return on the training mix: 8.70 for the stock rule, 8.82 for the informed reference.
 
 > We compare against four baselines that see exactly what the governor sees: no charge, a constant charge, a stock rule whose charge rises as the stock falls, and an adaptive feedback rule, the last three tuned on validation episodes. We also built an informed reference that knows every harvester. Our pilots found a surprise: on the training mix, the stock rule comes within about a tenth of the informed reference, because the stock alone carries most of the information. Knowing the fleet pays off mainly when the fleet is unusual, so that's where we tested. Over to Sean.
 
@@ -81,7 +79,7 @@ On screen:
 - PPO with a feedforward network and a 5-step history, against RecurrentPPO with an LSTM and 1 step;
 - 5 seeds each, at 1M steps;
 - training time per seed: 0.4 h for PPO, 5.7 h for RecurrentPPO;
-- `report/figures/learning_curves.png`.
+- the learning curves, one line per seed, with a dot at the checkpoint we kept.
 
 > Thanks, Ahad. We trained two governors with PPO from Stable-Baselines3. The feedforward one sees the last five steps of catch and charges. The recurrent one sees only the latest step and learns its own memory with an LSTM. After tuning each with eight trials, we trained five seeds of each for a million steps: about 25 minutes per seed for PPO, almost six hours for the recurrent one. Recurrent training became unstable late on, so for every seed we evaluated the checkpoint that scored best on validation episodes, a rule we chose after seeing this.
 
@@ -90,25 +88,25 @@ On screen:
 On screen:
 - the nine scenarios: the training mix; 50%, 75% and 100% aggressive; healthy start; depleted start; noisy demand; recruitment shocks; aggressive entry;
 - 500 held-out episodes;
-- error bars that separate seed from episode variation.
+- error bars that count both seed-to-seed and episode-to-episode variation.
 
-> Then we froze every policy and ran the same 500 held-out episodes in nine scenarios: the training mix, fleets that are 50 to 100 percent aggressive, healthy and depleted starts, noisy demand, random recruitment shocks, and a wave of aggressive newcomers mid-episode. Our error bars separate seed-to-seed from episode-to-episode variation.
+> Then we froze every policy and ran the same 500 held-out episodes in nine scenarios: the training mix, fleets that are 50 to 100 percent aggressive, healthy and depleted starts, noisy demand, random recruitment shocks, and a wave of aggressive newcomers mid-episode. Our error bars count both seed-to-seed and episode-to-episode variation.
 
 ### Slide 8: The main result
 
-On screen: `report/figures/fleet_shift.png`.
+On screen: the return as the share of aggressive harvesters grows, a table of returns and depletion at 100% aggressive, and RecurrentPPO's lead over PPO and over the stock rule there.
 
 > Here's the main result. On the training mix, both governors and the stock rule are within a tenth of each other. Now make the fleet more aggressive. PPO falls apart on some seeds: with a fully aggressive fleet, it averages about 1 and depletes the stock in 17 percent of episodes. The recurrent governor holds 6.8 and depletes in under 1 percent. Memory is worth almost 6 points there, and the 95 percent confidence interval stays above zero. But against the tuned stock rule, the recurrent governor's lead of 0.4 isn't significant with five seeds.
 
 ### Slide 9: The other scenarios
 
-On screen: `report/figures/other_scenarios.png`.
+On screen: RecurrentPPO's lead over the stock rule and over PPO in the five other scenarios, with 95% intervals.
 
-> Elsewhere, the recurrent governor beats the stock rule by about a tenth under recruitment shocks and aggressive entry: small, but clear. *(cut if long)* Memory didn't help with noisy demand.
+> Elsewhere, the recurrent governor beats the stock rule by a little over a tenth under recruitment shocks and aggressive entry: small, but clear. *(cut if long)* Memory didn't help with noisy demand.
 
 ### Slide 10: Takeaways
 
-On screen: three takeaways, and the GitHub and report links.
+On screen: three takeaways, and where the full results and the code are.
 
 > So, with no model of the fishery and no knowledge of the fleet, a learned governor matched a tuned rule, and with memory it held up on fleets far more aggressive than it usually saw in training. It didn't clearly beat the tuned rule, recurrent training was unstable and costly, and the informed reference shows there's still room to improve. Thanks for watching!
 
@@ -128,7 +126,7 @@ Every number above comes from our own runs (200-step evaluation, 500 held-out ep
 | RecurrentPPO holds 6.8 and depletes under 1% | 6.81 and 0.6% |
 | Memory is worth almost 6, with a CI above zero | +5.75 [+0.97, +12.82], `results_diffs.tex` |
 | Lead over the stock rule of 0.4, not significant | +0.41 [−0.10, +0.77] |
-| About 0.1 ahead with recruitment shocks and aggressive entry | +0.15 [+0.13, +0.18] and +0.11 [+0.05, +0.15] |
+| A little over 0.1 ahead with recruitment shocks and aggressive entry | +0.15 [+0.13, +0.18] and +0.11 [+0.05, +0.15] |
 | Memory didn't help with noisy demand | RecurrentPPO − PPO +0.03 [−0.02, +0.07] |
 
-*AI use: Claude Code (Opus 5.5) drafted this script on 2026-12-01 at Ahad's request, from the report's results. We edit it and speak it ourselves.*
+*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. We edit them and speak the script ourselves.*

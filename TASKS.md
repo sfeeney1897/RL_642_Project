@@ -47,7 +47,7 @@ This track is the critical path: the real experiments can't start until the simu
 **Deliverables**
 
 - [ ] **Wed Dec 2** · **README.** Setup, tests, and how to reproduce each result. Claude Code drafts it.
-- [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
+- [ ] **Thu Dec 3** · **Video.** Record Part 1 of `video/script.md` over `video/slides.pdf` on your own and send the file to Sean, who joins it with Part 2 and uploads the video (changed Tue Dec 1).
 - [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1, since Sean now edits the video). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
 
 ## Sean: learning and evaluation
@@ -87,7 +87,7 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 
 **Deliverables**
 
-- [ ] **Thu Dec 3** · **Video.** Record Part 2 of `video/script.md`, join it with Ahad's Part 1, export an mp4 of 5 minutes or less, and upload it to YouTube as unlisted (changed Tue Dec 1).
+- [ ] **Thu Dec 3** · **Video.** Record Part 2 of `video/script.md` over `video/slides.pdf`, join it with Ahad's Part 1, export an mp4 of 5 minutes or less, and upload it to YouTube as unlisted (changed Tue Dec 1).
 - ~~**Thu Dec 3** · **Final PDF.**~~ Moved to Ahad on Tue Dec 1, since Sean now edits the video.
 
 ## Together
