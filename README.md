@@ -114,7 +114,7 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())  
 | `tests/` | The automated tests |
 | `docs/design/` | Design notes: the environment, the pilot runs, and the baselines and scenarios |
 | `report/` | The report (`main.tex`), its figures and tables, and our proposal with the literature survey (`lit_survey.tex`) |
-| `video/` | The video's script and slides, and its first part |
+| `video/` | The video's script and slides, its first part, and the finished video (`final.mp4`, also on YouTube) |
 | `TASKS.md` | Who did what |
 
 ## Reproduce the results
