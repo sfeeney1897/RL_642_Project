@@ -191,6 +191,7 @@ def train(
         "population": population,
         "history_len": history_len,
         "n_envs": n_envs,
+        "checkpoint_freq": checkpoint_freq,
         "device": "cpu",
         "torch_threads": torch.get_num_threads(),
         "started": datetime.now().isoformat(timespec="seconds"),
