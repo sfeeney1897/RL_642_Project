@@ -6,8 +6,8 @@ Usage, from the repo root with the `fishery` conda env active:
     python -m experiments.main_runs --algo recurrent_ppo --hparams tuning/results/recurrent_ppo_hparams.json
 
 Defaults: seeds 0-4, 1,000,000 env steps (matched between the two algorithms), one torch
-thread per process. Runs go to runs/main/<algo>/seed<S>/. A seed whose model.zip already
-exists is skipped, so rerunning after an interruption only trains what's missing (an
+thread per process. Runs go to runs/main/<algo>/seed<S>/. A completed seed matching the requested
+configuration is skipped, so rerunning after an interruption only trains what's missing (an
 unfinished run directory is set aside, not deleted).
 
 The manifest experiments/results/main_runs_<algo>.json records the command, budget, seeds,
@@ -20,6 +20,7 @@ AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from datetime import datetime
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from training.parallel import run_jobs
-from training.train import REPO_ROOT, _git_commit, train
+from training.train import ALGOS, DEFAULT_HPARAMS, REPO_ROOT, _git_commit, make_config, read_run_config, train
 
 MAIN_SEEDS = (0, 1, 2, 3, 4)
 MAIN_TIMESTEPS = 1_000_000
@@ -38,12 +39,34 @@ RESULTS_DIR = REPO_ROOT / "experiments" / "results"
 def run_seed(algo: str, seed: int, timesteps: int, hparams: dict[str, Any], out_root: str,
              checkpoint_freq: int = 100_000, torch_threads: int = 1) -> dict[str, Any]:
     run_dir = Path(out_root) / algo / f"seed{seed}"
-    if not (run_dir / "model.zip").exists():
+    if (run_dir / "model.zip").is_file() and (run_dir / "timing.json").is_file():
+        saved = read_run_config(run_dir)
+        timing = json.loads((run_dir / "timing.json").read_text())
+        _, policy, history = ALGOS[algo]
+        expected = {"algo": algo, "seed": seed, "total_timesteps": timesteps, "policy": policy,
+                    "hparams": {**DEFAULT_HPARAMS, **hparams}, "env_config": dataclasses.asdict(make_config()),
+                    "population": "training", "history_len": history, "n_envs": 1, "device": "cpu",
+                    "torch_threads": torch_threads}
+        # Historical runs recorded the checkpoint files but omitted the interval.
+        if "checkpoint_freq" in saved:
+            expected["checkpoint_freq"] = checkpoint_freq
+        mismatches = [k for k, v in json.loads(json.dumps(expected)).items() if saved.get(k) != v]
+        steps = timing["env_steps"]
+        if steps < timesteps:
+            mismatches.append("completed steps")
+        interval = max(1, checkpoint_freq)
+        checkpoints = {f"model_{n}_steps.zip" for n in range(interval, steps + 1, interval)}
+        if {p.name for p in (run_dir / "checkpoints").glob("model_*_steps.zip")} != checkpoints:
+            mismatches.append("checkpoint files")
+        if mismatches:
+            raise ValueError(f"{run_dir} differs in {', '.join(mismatches)}. "
+                             "Use a separate --out-root and --results-dir for a different run.")
+    else:
         if run_dir.exists():
-            run_dir.rename(run_dir.with_name(f"{run_dir.name}.incomplete-{datetime.now():%Y%m%d-%H%M%S}"))
+            run_dir.rename(run_dir.with_name(f"{run_dir.name}.incomplete-{datetime.now():%Y%m%d-%H%M%S-%f}"))
         train(algo, seed=seed, total_timesteps=timesteps, hparams=hparams, out_root=out_root,
               run_name=run_dir.name, checkpoint_freq=checkpoint_freq, torch_threads=torch_threads)
-    timing = json.loads((run_dir / "timing.json").read_text())
+        timing = json.loads((run_dir / "timing.json").read_text())
     return {"seed": seed, "run_dir": str(run_dir), **timing}
 
 
@@ -87,9 +110,13 @@ def main_runs(
         "failed_seeds": failed,
     }
     Path(results_dir).mkdir(parents=True, exist_ok=True)
-    (Path(results_dir) / f"main_runs_{algo}.json").write_text(json.dumps(manifest, indent=2))
+    path = Path(results_dir) / f"main_runs_{algo}.json"
     if failed:
-        raise RuntimeError(f"seeds {failed} failed; rerun the same command to retry only those")
+        if not path.exists():
+            path.write_text(json.dumps(manifest, indent=2))
+        errors = "; ".join(str(r) for r in results if isinstance(r, Exception))
+        raise RuntimeError(f"seeds {failed} failed: {errors}")
+    path.write_text(json.dumps(manifest, indent=2))
     return manifest
 
 

@@ -12,13 +12,14 @@ seeds. For its mean, or for a difference between two controllers:
 
 - seed_se: the spread of the per-seed means over seeds, sd / sqrt(S). It's 0 for a
   difference between two unseeded controllers. For a difference between two governors,
-  whose seeds are separate runs, the two seed variances add.
+  trained independently, the two seed variances add. Selected and final policies
+  from one run share a training seed, so their differences are paired by seed.
 - episode_se: the spread of the per-episode values (each first averaged over seeds) over
   episodes, sd / sqrt(E). Differences are paired by episode, which removes the variation
   every controller shares (the fleet and the starting stock).
 - total_se: sqrt(seed_se^2 + episode_se^2).
 - ci_lo, ci_hi: a 95% percentile interval from a two-way bootstrap. Each replicate
-  resamples the training seeds (separately for each governor) and the episodes (once,
+  resamples the training seeds (jointly for checkpoints of the same run) and the episodes (once,
   shared by every controller in the comparison). With 5 seeds the seed part of the
   interval is rough; the report should say so.
 
@@ -58,7 +59,7 @@ DIFFS = (
 )
 
 
-def matrices(episodes: pd.DataFrame, metric: str = METRIC) -> dict[tuple[str, str], np.ndarray]:
+def matrices(episodes: pd.DataFrame, metric: str = METRIC) -> dict[tuple[str, str], pd.DataFrame]:
     """{(scenario, controller): Y}, with Y of shape (training seeds, episodes) and the
     episodes in the same (sorted) order for every controller."""
     ep = episodes.assign(train_seed=episodes["train_seed"].fillna(-1).astype(int))
@@ -78,15 +79,20 @@ def _seed_var(y: np.ndarray) -> float:
 
 
 def crossed_stats(a: np.ndarray, b: np.ndarray | None = None, n_boot: int = N_BOOT,
-                  rng: np.random.Generator | None = None) -> dict[str, float]:
+                  rng: np.random.Generator | None = None, *, paired_seeds: bool = False) -> dict[str, float]:
     """Mean of a, or of a - b, with seed, episode and total SEs and a two-way bootstrap CI.
-    a, b: (seeds, episodes) arrays on the same episodes; b may be None."""
+    When paired_seeds is true, corresponding rows must come from the same training run."""
     rng = np.random.default_rng(BOOT_SEED) if rng is None else rng
     a = np.asarray(a, dtype=float)
     b = None if b is None else np.asarray(b, dtype=float)
     E = a.shape[1]
     if b is not None and b.shape[1] != E:
         raise ValueError("a and b must cover the same episodes")
+    n_seeds_b = 0 if b is None else b.shape[0]
+    if paired_seeds:
+        if b is None or a.shape != b.shape:
+            raise ValueError("paired training seeds require matching matrices")
+        a, b = a - b, None
     per_episode = a.mean(axis=0) - (0.0 if b is None else b.mean(axis=0))
     seed_var = _seed_var(a) + (0.0 if b is None else _seed_var(b))
     episode_se = float(per_episode.std(ddof=1) / np.sqrt(E))
@@ -100,6 +106,9 @@ def crossed_stats(a: np.ndarray, b: np.ndarray | None = None, n_boot: int = N_BO
         return ((w_s @ y) * w_e).sum(axis=1)
 
     reps = boot_mean(a) - (0.0 if b is None else boot_mean(b))
+    if paired_seeds and n_seeds_b > 1:
+        # Preserve the bootstrap stream used for all subsequent published comparisons.
+        rng.multinomial(n_seeds_b, np.full(n_seeds_b, 1.0 / n_seeds_b), size=n_boot)
     seed_se = float(np.sqrt(seed_var))
     return {
         "mean": float(per_episode.mean()),
@@ -109,7 +118,7 @@ def crossed_stats(a: np.ndarray, b: np.ndarray | None = None, n_boot: int = N_BO
         "ci_lo": float(np.quantile(reps, 0.025)),
         "ci_hi": float(np.quantile(reps, 0.975)),
         "n_train_seeds_a": int(a.shape[0]),
-        "n_train_seeds_b": int(b.shape[0]) if b is not None else 0,
+        "n_train_seeds_b": int(n_seeds_b),
         "n_episodes": int(E),
     }
 
@@ -129,8 +138,11 @@ def compute_stats(episodes: pd.DataFrame, n_boot: int = N_BOOT, metric: str = ME
                 ya, yb = mats[(scenario, a)], mats[(scenario, b)]
                 if list(ya.columns) != list(yb.columns):
                     raise ValueError(f"{scenario}: {a} and {b} played different episodes")
+                paired = b == f"{a}_final"
+                if paired and not ya.index.equals(yb.index):
+                    raise ValueError(f"{scenario}: {a} and {b} have different training seeds")
                 rows.append({"scenario": scenario, "quantity": f"{a} - {b}", "a": a, "b": b,
-                             **crossed_stats(ya.to_numpy(), yb.to_numpy(), n_boot, rng)})
+                             **crossed_stats(ya.to_numpy(), yb.to_numpy(), n_boot, rng, paired_seeds=paired)})
     out = pd.DataFrame(rows)
     out.insert(2, "metric", metric)
     return out
