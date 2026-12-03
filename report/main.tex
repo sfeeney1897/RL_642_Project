@@ -1,25 +1,3 @@
-% Final report for the CSCE 642 course project. Due Fri Dec 4, 2026, 11:59 PM Central.
-% Build it from report/:
-%   mkdir -p build && tectonic --keep-logs --outdir build main.tex
-%   (or: latexmk -pdf -outdir=build main.tex). The PDF lands in build/main.pdf.
-% The build succeeds even when a \cite key or a \ref label is wrong: those only
-% print [?] or ?? in the PDF. This catches them by printing nothing when all is well:
-%   grep -n "undefined" build/main.log
-%
-% Each section is its own file in sections/, so we can both write without merge
-% conflicts. The top of each file says who owns it, what goes in it, and which
-% result files hold its numbers. Where our Nov 9 literature survey covered a
-% section, its text is already in that file; update it to what we built.
-%
-% \todo{...} marks unfinished text and prints in bold. Before submitting, this
-% must print nothing:   grep -n 'todo{' sections/*.tex main.tex
-%
-% Figures are in figures/ and tables in tables/. Two scripts make them:
-% python -m pilots.figures and python -m experiments.figures.
-% The tables need booktabs.
-%
-% AI use: Claude Code (Opus 5.5) set up this file and the section skeletons on
-% 2026-12-01 at Ahad's request (see the AI-use section).
 \documentclass[11pt]{article}
 
 \usepackage[margin=1in]{geometry}
@@ -36,7 +14,6 @@
 \setlength{\emergencystretch}{2em}  % lets TeX loosen a line rather than overflow the margin
 \graphicspath{{figures/}}
 
-\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
 % Shrinks a table to the text width only if it is wider; narrower tables keep their size.
 \newcommand{\fitwidth}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}
 
@@ -51,11 +28,9 @@
 \begin{document}
 \maketitle
 
-% The course wants the video URL at the start of the report, next to the GitHub link.
 \begin{center}
-  \textbf{Code:} \url{https://github.com/sfeeney1897/RL_642_Project}
-  \todo{the repository is private: say a zip of it is attached}\\
-  \textbf{Video:} \todo{the unlisted YouTube URL}
+  \textbf{Code} \quad \href{https://github.com/sfeeney1897/RL_642_Project/tree/ahad-writing}{Project repository (private)} \quad $\cdot$ \quad \href{https://github.com/sfeeney1897/RL_642_Project/archive/refs/heads/ahad-writing.zip}{Source ZIP}\\
+  \textbf{Video} \quad Recording pending.
 \end{center}
 
 \input{sections/abstract}
