@@ -5,7 +5,7 @@ with the baselines.
 
 It trains PPO for 300,000 steps on the training mix, which takes about two minutes on a
 laptop CPU. (Our main runs train each governor for 1,000,000 steps, with five seeds.) Then
-it runs that governor, the four tuned baselines and the informed reference on the same 50
+it runs that governor, the four baselines and the informed reference on the same 50
 held-out episodes in two scenarios: the training mix, and fleets in which every harvester
 is aggressive. It prints each controller's mean discounted return, and the share of
 episodes in which it depleted the stock. Running it again reuses the trained governor.

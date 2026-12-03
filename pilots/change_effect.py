@@ -105,8 +105,9 @@ def main(argv: list[str] | None = None) -> dict:
     }
     args.out.write_text(json.dumps(_strict(result), indent=2, allow_nan=False) + "\n")
     for p, row in turnover.items():
+        frozen = "" if math.isnan(row["frozen_gap"]) else f"frozen gap {row['frozen_gap']:.3f}, "  # NaN: no changes
         print(f"p = {p}: informed {row['return_mean_informed']:.3f}, fleet gap {row['fleet_gap']:.3f}, "
-              f"frozen gap {row['frozen_gap']:.3f}, hindsight constant {row['return_mean_hindsight_constant']:.2f}")
+              f"{frozen}hindsight constant {row['return_mean_hindsight_constant']:.2f}")
     print(f"aggressive entry: informed - frozen {entry['informed_minus_frozen']:.3f} ± {entry['informed_minus_frozen_se']:.3f}, "
           f"informed - fleet-blind {entry['informed_minus_fleet_blind']:.3f} ± {entry['informed_minus_fleet_blind_se']:.3f}")
     return result

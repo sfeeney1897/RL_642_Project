@@ -1,40 +1,74 @@
 % ============================================================================
-% Learned governors (methods)               Owner: Sean   Draft due: Wed Dec 2
+% Learned governors (methods)      Owner: Sean   Status: drafted Dec 2, Sean edits
 % --------------------------------------------------------------------------
-% Starts from the survey's "Algorithm Choice" (Nov 9). Sources: training/train.py,
-% experiments/main_runs.py, experiments/select_checkpoints.py,
-% experiments/results/main_runs_*.json and checkpoints_*.json. To do:
-%   - The two governors: SB3 PPO with MlpPolicy on the 5-step history (11
-%     inputs), and sb3-contrib RecurrentPPO with MlpLstmPolicy on one step (3
-%     inputs). Same algorithm, so a difference isolates memory.
-%   - Training: seeds 0-4 of each at 1M env steps (matched budgets), checkpoints
-%     every 100k steps. Wall-clock per seed, with each algorithm's five seeds
-%     running in parallel on Sean's 12-core PC: PPO 1,360 s (0.38 h),
-%     RecurrentPPO 20,440 s (5.7 h), 15x as long (main_runs_*.json).
-%   - The picks: PPO's best checkpoints fall between 100k and 800k steps,
-%     RecurrentPPO's all between 400k and 600k (checkpoints_*.json).
-%   - Checkpoint selection: each seed's best validation return on the training
-%     mix (seeds 10,100-10,299), for both governors. Decided after the runs,
-%     because RecurrentPPO's final policies swung between checkpoints; say so
-%     plainly. The final policies are reported too (Table~\ref{tab:best-vs-final}).
-%   - Hyperparameters: point to Section~\ref{sec:params-rl}.
-%   - The facts above were checked against the code and results (Claude, Dec 1).
+% Drafted by OpenAI Codex on 2026-12-02 at Ahad's request, then corrected and
+% completed by Claude Code. Checked against:
+%   - the networks: the defaults in SB3's and sb3-contrib's installed source,
+%     which training/train.py uses unchanged;
+%   - steps and times: experiments/results/main_runs_*.json (1,363 s and
+%     20,436 s per seed on average);
+%   - the checkpoint rule and the picks: experiments/select_checkpoints.py and
+%     experiments/results/checkpoints_*.csv (PPO's seeds 0-4: 400k, 800k, 200k,
+%     600k and 100k steps; RecurrentPPO's: 500k, 400k, 600k, 500k and 500k).
+%     experiments/figures.py draws the learning curves from the same files.
 % ============================================================================
 \section{Learned Governors}
 \label{sec:methods}
 
-\todo{This starts from our survey's text (Nov 9). Update it to what we built: see the list at the top of this file.}
+We train both governors with proximal policy optimization
+(PPO)~\cite{schulman2017ppo}. It handles our continuous one-dimensional action,
+it has well-tested implementations~\cite{raffin2021sb3}, and our simulator is
+fast enough for an on-policy method. The two governors differ in how they can
+learn about the hidden fleet:
+\begin{itemize}
+  \item \textbf{The feedforward governor} uses Stable-Baselines3's PPO with its
+    \texttt{MlpPolicy}. It sees a fixed window of the past: its 11 inputs are
+    the stock, the last five catches and the last five charges. The actor and
+    the critic are separate networks, each with two hidden layers of 64 units.
+  \item \textbf{The recurrent governor} uses sb3-contrib's
+    RecurrentPPO~\cite{sb3contrib_recurrentppo} with its
+    \texttt{MlpLstmPolicy}. It has three inputs, the stock, the latest catch and
+    the latest charge, and must learn what to remember. The actor and the critic
+    each have their own 256-unit LSTM, followed by two hidden layers of 64
+    units. The LSTM's state carries over from step to step, and is reset at the
+    start of every episode, when a new fleet is drawn.
+\end{itemize}
+Neither governor sees any harvester's parameters, the fleet's composition or the
+time step. Their hyperparameters are the libraries' defaults, except for the
+recurrent governor's learning rate (Section~\ref{sec:params-rl}). We refer to the
+two governors by their algorithms, PPO and RecurrentPPO.
 
-PPO is a practical starting point because it supports our
-continuous one-dimensional action and has an established
-implementation~\cite{schulman2017ppo,raffin2021sb3}. We expect simulation steps
-to be inexpensive, making its on-policy sampling requirements
-manageable for the initial environment.
+\paragraph{Training.} We trained five seeds (0--4) of each governor, with a budget
+of one million environment steps per seed and $\gamma_G = 0.99$. Both algorithms
+finish the rollout they are in, so a run takes slightly more steps than its
+budget: 1{,}001{,}472 for PPO and 1{,}000{,}064 for RecurrentPPO. The budgets
+match in steps, not in time. We ran a governor's five seeds in parallel on one
+computer, with one CPU thread each. A seed took 23 minutes on average for PPO and
+5.7 hours for RecurrentPPO, 15 times as long.
 
-We will compare feedforward PPO with a five-step history
-against RecurrentPPO~\cite{sb3contrib_recurrentppo}. Our hypothesis is
-that feedforward PPO may suffice for simple deterministic
-responses, while recurrent memory may help under noisy
-responses or changing populations. We will compare them
-under matched environment-step budgets and report training
-time as well as performance.
+\paragraph{Choosing each seed's policy.} We had planned to evaluate the policy at
+the end of each run, and changed the plan after seeing the runs. Every recurrent
+seed reached a validation return of about 8.7 by 600{,}000 steps, but three of the
+five later fell by more than three points, and one ended at 2.05
+(Figure~\ref{fig:learning-curves}). Evaluating the final policies would have
+measured where each run happened to stop. So for every seed of both governors, we
+scored the checkpoints saved every 100{,}000 steps and the final policy on the 200
+validation episodes that we also used for tuning (the training mix, seeds
+10{,}100--10{,}299), and kept the policy with the highest mean return. Ties would
+go to the later policy, but there were none. The policies we kept come from
+between 100{,}000 and 800{,}000 steps for PPO, and between 400{,}000 and
+600{,}000 for RecurrentPPO. The rule never looks at a shifted fleet or a held-out
+episode. Our main finding still depends on it, so we evaluated the final policies
+as well (Table~\ref{tab:best-vs-final}) and discuss the difference in
+Section~\ref{sec:discussion}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{learning_curves.pdf}
+  \caption{Validation return of every saved policy of each training seed: a
+    checkpoint every 100{,}000 steps, and the final policy. Dots mark the policies
+    that we chose for evaluation, and crosses the final ones. The horizontal lines
+    are the informed reference and the tuned stock rule on the same validation
+    episodes.}
+  \label{fig:learning-curves}
+\end{figure}

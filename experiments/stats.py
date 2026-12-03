@@ -23,11 +23,20 @@ seeds. For its mean, or for a difference between two controllers:
   shared by every controller in the comparison). With 5 seeds the seed part of the
   interval is rough; the report should say so.
 
-Output: experiments/results/stats_<tag>.csv, one row per (scenario, quantity), where a
-quantity is a controller's mean return ("ppo") or a difference ("recurrent_ppo - stock_rule").
+Outputs, in experiments/results/ (<tag> is h<max_steps>, e.g. h200):
+    stats_<tag>.csv       one row per (scenario, quantity), where a quantity is a controller's
+                          mean return ("ppo") or a difference ("recurrent_ppo - stock_rule")
+    seed_means_<tag>.csv  each selected governor's mean return by training seed, which are the
+                          small dots in the figures
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. OpenAI
-Codex paired the selected and final policies by training seed on 2026-12-02 at Ahad's.
+The committed seed_means files come from the coordinates of those dots in the vector figures
+that Sean's PC drew on 2026-11-29, because the per-episode tables are only on that PC.
+tests/test_stats.py checks them against the saved means and standard deviations. Running this
+module there should write the same files.
+
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-29 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex paired the selected and final policies by training seed,
+and Claude Code added the seed means.
 """
 
 from __future__ import annotations
@@ -38,6 +47,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from experiments.evaluate import GOVERNORS
 from experiments.main_runs import RESULTS_DIR
 
 N_BOOT = 10_000
@@ -149,6 +159,12 @@ def compute_stats(episodes: pd.DataFrame, n_boot: int = N_BOOT, metric: str = ME
     return out
 
 
+def seed_means(episodes: pd.DataFrame, metric: str = METRIC) -> pd.DataFrame:
+    """Each training seed's mean over its episodes, for the two governors' selected policies."""
+    ep = episodes[episodes["controller"].isin(GOVERNORS)].astype({"train_seed": int})
+    return ep.groupby(["scenario", "controller", "train_seed"])[metric].mean().rename("return_mean").reset_index()
+
+
 def main(argv: list[str] | None = None) -> pd.DataFrame:
     parser = argparse.ArgumentParser(description="Seed- and episode-level statistics of the evaluation.")
     parser.add_argument("--max-steps", type=int, default=200)
@@ -159,6 +175,7 @@ def main(argv: list[str] | None = None) -> pd.DataFrame:
     episodes = pd.read_csv(args.results_dir / f"eval_{tag}_episodes.csv.gz")
     stats = compute_stats(episodes, args.n_boot)
     stats.to_csv(args.results_dir / f"stats_{tag}.csv", index=False)
+    seed_means(episodes).to_csv(args.results_dir / f"seed_means_{tag}.csv", index=False, float_format="%.6f")
     diffs = stats[stats["b"].notna()]
     print(diffs.pivot(index="quantity", columns="scenario", values="mean").round(3).to_string())
     return stats

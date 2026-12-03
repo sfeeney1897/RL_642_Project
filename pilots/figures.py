@@ -22,6 +22,7 @@ AI use: Claude Code wrote this module on 2026-11-25.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import matplotlib
@@ -46,6 +47,8 @@ TEXT, TEXT_2, RULE, GRID = "#191919", "#666666", "#9c9c9c", "#e6e6e6"
 EPISODE_SEED = 10_300  # from the scenario-preview range, not an evaluation seed
 EPISODE_S0 = 0.3  # a depleted-ish start, so recovery is visible
 
+logging.getLogger("fontTools").setLevel(logging.ERROR)  # no warnings about the dates inside a font file
+
 
 def _style() -> None:
     plt.rcParams.update({
@@ -62,9 +65,19 @@ def _style() -> None:
     })
 
 
+def _save(fig, out: Path, name: str) -> None:
+    """Save a PDF for the report, and a PNG to look at. A PDF normally records when it was
+    drawn. Without that, drawing it again gives the same file."""
+    out.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out / f"{name}.pdf", metadata={"CreationDate": None})
+    fig.savefig(out / f"{name}.png", dpi=200)
+    plt.close(fig)
+
+
 def episode_figure(out: Path = FIGURES) -> dict:
     """One episode from S_0 = 0.3 K under the informed reference, the tuned stock rule,
     the tuned constant charge and no charge: the stock (top) and the charge (bottom)."""
+    _style()
     env = FisheryEnv(config=FisheryConfig(), population=TRAINING)
     cfg = env.config
     b = make_baselines(env)
@@ -105,10 +118,7 @@ def episode_figure(out: Path = FIGURES) -> dict:
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper center", ncol=4,
                bbox_to_anchor=(0.55, 1.0), handlelength=1.6, columnspacing=1.2)
     fig.subplots_adjust(top=0.9)
-    out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "episode.pdf")
-    fig.savefig(out / "episode.png", dpi=200)
-    plt.close(fig)
+    _save(fig, out, "episode")
     return {name: discounted_return(log.rewards) for name, log in logs}
 
 
@@ -177,7 +187,6 @@ def tables(out: Path = TABLES) -> None:
 
 
 def main() -> None:
-    _style()
     returns = episode_figure()
     print("episode figure, discounted returns:", {k: round(v, 2) for k, v in returns.items()})
     tables()

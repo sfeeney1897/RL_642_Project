@@ -39,11 +39,14 @@ Outputs, in tuning/results/:
 
 Training runs go to runs/tuning/<algo>/<trial>_seed<S>/ (git-ignored). A finished run
 keeps its eval.json, so rerunning the command skips it and only trains what's missing. If a
-finished run was made with other settings, the command stops before it trains anything.
+finished run was made with other settings, the command stops before it trains anything. The
+results are written only once all of them are ready, and --select-only with some runs missing
+doesn't replace a choice that's already saved.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. It added the
-check on finished runs on 2026-12-02, at Ahad's, after OpenAI Codex found that a score could be
-reused under other settings.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex found that a score could be reused under other settings and
+that a failed choice could leave half-written results. Claude Code added the check on finished
+runs, and Codex protected the results.
 """
 
 from __future__ import annotations
@@ -57,6 +60,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
@@ -161,6 +165,16 @@ def _checkpoint_steps(path: Path) -> int:
     return int(path.stem.split("_")[1])  # model_<N>_steps
 
 
+def _has_curve_on(result: dict[str, Any], curve_seeds: list[int]) -> bool:
+    """Whether a finished run's learning curve uses these episodes. eval.json lists them since
+    2026-12-02. Before that, the curve's last point shows them: it's the final policy's mean
+    return over the curve's episodes, which are the first of the validation episodes."""
+    if "curve_seeds" in result:
+        return result["curve_seeds"] == curve_seeds
+    over_these = np.mean(result["returns"][:len(curve_seeds)])
+    return bool(np.isclose(result["curve"][-1]["return_mean"], over_these, rtol=0, atol=1e-9))
+
+
 def saved_result(
     algo: str,
     trial: str,
@@ -182,7 +196,7 @@ def saved_result(
     different = settings_that_differ(run_dir, algo, seed, timesteps, hparams, checkpoint_freq, torch_threads)
     if result["val_seeds"] != val_seeds:
         different.append("validation episodes")
-    if result.get("curve_seeds", curve_seeds) != curve_seeds:  # not saved before 2026-12-02
+    elif not _has_curve_on(result, curve_seeds):
         different.append("curve episodes")
     if different:
         raise ValueError(f"{run_dir} differs in {', '.join(different)}. "
@@ -298,7 +312,6 @@ def write_results(
     algo: str, trials: Sequence[Trial], results: Sequence[dict[str, Any]], results_dir: Path,
     meta: dict[str, Any],
 ) -> dict[str, Any]:
-    results_dir.mkdir(parents=True, exist_ok=True)
     trial_rows, curve_rows = [], []
     for r in results:
         trial_rows.append({
@@ -310,14 +323,9 @@ def write_results(
         })
         for c in r["curve"]:
             curve_rows.append({"trial": r["trial"], "seed": r["seed"], **c})
-    pd.DataFrame(trial_rows).to_csv(results_dir / f"{algo}_trials.csv", index=False)
-    pd.DataFrame(curve_rows).to_csv(results_dir / f"{algo}_curves.csv", index=False)
-
     summary = summarize(trials, results)
-    summary.to_csv(results_dir / f"{algo}_summary.csv", index=False)
     chosen, reason = choose(summary)
     chosen_hparams = next(t.hparams for t in trials if t.name == chosen)
-    (results_dir / f"{algo}_hparams.json").write_text(json.dumps(chosen_hparams, indent=2))
 
     record = {
         **meta,
@@ -331,7 +339,11 @@ def write_results(
             f: [t.value for t in trials if t.factor == f]
             for f in dict.fromkeys(t.factor for t in trials if t.factor)
         },
-        "n_trials": len(trials),
+        "requested_train_seeds": meta["train_seeds"],
+        "train_seeds": sorted({r["seed"] for r in results}),
+        "completed_seeds_by_trial": {r.trial: json.loads(r.train_seeds) for r in summary.itertuples()},
+        "n_requested_trials": len(trials),
+        "n_trials": len(summary),
         "n_training_runs": len(results),
         "ranking": summary[["trial", "return_mean", "return_se", "diff_vs_default", "diff_se",
                             "seed_means", "depletion_rate"]].to_dict(orient="records"),
@@ -339,7 +351,17 @@ def write_results(
         "chosen_hparams": chosen_hparams,
         "reason": reason,
     }
-    (results_dir / f"{algo}_chosen.json").write_text(json.dumps(record, indent=2))
+    results_dir.mkdir(parents=True, exist_ok=True)
+    # Write everything next to the saved results first, so an error can't leave them half replaced.
+    with TemporaryDirectory(dir=results_dir) as temp:
+        stage = Path(temp)
+        pd.DataFrame(trial_rows).to_csv(stage / f"{algo}_trials.csv", index=False)
+        pd.DataFrame(curve_rows).to_csv(stage / f"{algo}_curves.csv", index=False)
+        summary.to_csv(stage / f"{algo}_summary.csv", index=False)
+        (stage / f"{algo}_hparams.json").write_text(json.dumps(chosen_hparams, indent=2))
+        (stage / f"{algo}_chosen.json").write_text(json.dumps(record, indent=2))
+        for path in stage.iterdir():
+            path.replace(results_dir / path.name)
     return record
 
 
@@ -366,7 +388,9 @@ def tune(
     base_hparams sit under every trial's own setting; they're for the tests' tiny runs
     and stay empty in real tuning, so the default trial is the library default.
     """
-    timesteps = timesteps or DEFAULT_TIMESTEPS[algo]
+    timesteps = DEFAULT_TIMESTEPS[algo] if timesteps is None else timesteps
+    if timesteps < 1 or curve_episodes < 1 or not len(val_seeds):
+        raise ValueError("timesteps, curve_episodes and the number of validation episodes must be at least 1")
     train_seeds = TRAIN_SEEDS[algo] if train_seeds is None else train_seeds
     trials = list(trials) if trials is not None else make_trials(algo)
     base = dict(base_hparams or {})
@@ -386,6 +410,10 @@ def tune(
     finished = [saved_result(**job) for job in jobs]  # stops here, before any training, if one has other settings
     if select_only:
         results = [r for r in finished if r is not None]
+        if results and len(results) < len(jobs) and (Path(results_dir) / f"{algo}_chosen.json").exists():
+            raise ValueError(f"{len(jobs) - len(results)} of {len(jobs)} runs are missing, so this would replace the "
+                             f"choice saved in {results_dir} with one from part of the search. "
+                             "Use a separate --results-dir.")
         for job, r in zip(jobs, finished):
             if r is None:
                 print(f"missing: {job['trial']} seed {job['seed']}")

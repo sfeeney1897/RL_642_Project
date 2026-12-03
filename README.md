@@ -42,7 +42,7 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
-To check the installation, run the tests. All 301 should pass, in under a minute:
+To check the installation, run the tests. All 328 should pass, in under a minute:
 
 ```
 python -m pytest
@@ -120,7 +120,7 @@ obs, reward, terminated, truncated, info = env.step(env.action_space.sample())  
 
 The result files are in the repository, so you can rerun any step in the first table on its own. Each script's docstring describes it, and most scripts list their options with `--help`.
 
-**The simulator's parameters and the baselines.** The times are for an 8-core Apple M1 laptop. On December 2, we reran all of these commands on it in a plain copy of the repository, and every result came out the same.
+**The simulator's parameters and the baselines.** The times are for an 8-core Apple M1 laptop. On December 2, we reran all of these commands on it in a plain copy of the repository, and every result came out the same. On other hardware, the last digits can differ.
 
 | Command | Time | What it writes |
 |---|---|---|
@@ -142,12 +142,14 @@ The result files are in the repository, so you can rerun any step in the first t
 | `python -m experiments.main_runs --algo recurrent_ppo --hparams tuning/results/recurrent_ppo_hparams.json` | 5.7 h | Five trained RecurrentPPO governors, in `runs/main/recurrent_ppo/` |
 | `python -m experiments.select_checkpoints --algo ppo`, then the same with `--algo recurrent_ppo` | a few min each | Each seed's best checkpoint on validation episodes: `checkpoints_*` |
 | `python -m experiments.evaluate` | 35 min | Every controller on the 500 held-out episodes of every scenario: `eval_h200*` |
-| `python -m experiments.stats` | 2 min | Means, paired differences and 95% intervals: `stats_h200.csv` |
+| `python -m experiments.stats` | 2 min | Means, paired differences and 95% intervals: `stats_h200.csv`. Each training seed's mean: `seed_means_h200.csv` |
 | `python -m experiments.figures` | 5 s | The results figures and tables, in `report/figures/` and `report/tables/` |
 
 For the 400-step evaluation in the report's appendix, add `--max-steps 400` to the last three commands.
 
-The trained policies (`runs/`) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` and `evaluate` need `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics, and redraws everything except the small dots for individual training seeds.
+The trained policies (`runs/`) and the per-episode results (`eval_*_episodes.csv.gz`) are too large for the repository. So `select_checkpoints` and `evaluate` need `main_runs` first, and `stats` needs `evaluate` first. `python -m experiments.figures` works straight away from the saved statistics.
+
+To try other settings, give a run its own folders, so that it doesn't replace our results: `--out-root` and `--results-dir` for `tune` and `main_runs`, and `--results-dir` for `evaluate`, with `--checkpoints-dir experiments/results` to keep our choice of checkpoints.
 
 Some cells in `stats_h200.csv` and `stats_h400.csv` are blank: the seed and total standard errors, and the intervals, of a governor's selected policy minus its final one. We corrected how these are computed after our last full run, and they need the per-episode results. `experiments.stats` fills them in. No table or figure in the report uses them.
 
@@ -174,12 +176,12 @@ With TeX Live or MiKTeX, use `latexmk -pdf -outdir=build main.tex` instead. The 
 
 ## AI assistance
 
-We used Claude Code (Anthropic's AI coding assistant, model Claude Opus 5.5) on both tracks of the project, as the course's AI policy allows.
+We used two AI coding assistants, as [the course's AI policy](https://people.engr.tamu.edu/guni/csce642/policies.html) allows: Claude Code (Anthropic, model Claude Opus 5.5) on both tracks from the start, and OpenAI Codex for reviews, fixes and drafts on December 2.
 
 - **Simulator code.** Claude Code scaffolded the environment, the informed reference and their tests. Ahad then wrote the functions that make them work, with tests for them: the harvesters' requests, the catch and its allocation, the regrowth and the reward; the population sampler; the environment's step and observation history; the fleet-change schedule; and the informed reference's methods. From November 25, Claude Code wrote the pilot, baseline, tuning and scenario code.
 - **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction.
-- **Writing.** Claude Code drafted design notes, this README, parts of the report and the video's script, and built the video's slides. The report's AI-use section lists which parts.
-- **Review.** On December 2, at Ahad's request, OpenAI Codex, another AI coding assistant, reviewed the project twice. It corrected the statistics that compare a governor's selected and final policies, and made the main training script check a finished run's settings before reusing it, with tests for both. It also found a source for the report, and errors in the report, the video's script and the slides. In its second review, it found that the tuning script could reuse a score made with other settings, that a rerun credited a reused model to newer code, that one table cut off half steps, and that the quick start accepted zero steps. Claude Code checked all of these points and made the corrections.
+- **Writing.** Claude Code drafted the design notes, this README, most of the report and the video's script, and built the video's slides. Codex drafted the report's sections on the governors, the experimental setup, the RL hyperparameters, the results and the 400-step evaluation, and Claude Code corrected and completed them. The report's AI-use section lists who drafted what.
+- **Review.** On December 2, at Ahad's request, Codex reviewed the code, the report, the video's script and the slides in three rounds. It corrected the statistics that compare a governor's selected and final policies. It found that the training, tuning and evaluation scripts could reuse or replace results made with other settings, and that the simulator and the quick start accepted some invalid inputs, and it fixed most of this itself, with tests. It also found a source for the report, a table that cut off half steps, and statements that were wrong or too strong. Claude Code checked every point and every change, and corrected what was still wrong.
 
 We reviewed and tested all of it. Each module's docstring says what Claude Code and Codex wrote.
 

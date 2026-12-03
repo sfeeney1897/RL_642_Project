@@ -1,6 +1,7 @@
 """Tests for experiments/evaluate.py with tiny runs (plumbing and bookkeeping, not learning).
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. OpenAI Codex
+added the last one on 2026-12-02, at Ahad's.
 """
 
 from __future__ import annotations
@@ -93,3 +94,15 @@ def test_summary_pairs_differences_by_episode():
     assert s.loc["ppo", "diff_vs_stock_rule"] == pytest.approx(0.0)
     assert s.loc["ppo", "seed_sd"] == pytest.approx(np.std([6.5, 5.5], ddof=1))
     assert np.isnan(s.loc["ppo", "gini_harvest"])
+
+
+def test_different_design_preserves_an_existing_evaluation(tiny_runs, tmp_path):
+    picks = tiny_runs / "results"
+    args = dict(max_steps=12, scenarios=["training"], train_seeds=[0], workers=1,
+                runs_root=tiny_runs / "runs", results_dir=tmp_path, checkpoints_dir=picks)
+    result = evaluate_all(episodes=2, **args)
+    assert set(result["governors"]["ppo"]["best_checkpoints"]) == {"0"}
+    files = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="different evaluation"):
+        evaluate_all(episodes=1, **args)
+    assert files == {p.name: p.read_bytes() for p in tmp_path.iterdir()}

@@ -13,10 +13,10 @@
 \label{sec:params-env}
 
 We used the values our proposal fixed as specified: $N = 8$,
-$\epsilon = 0.05$, $S_{\mathrm{crit}} = 0.1K$, $\gamma_G = 0.99$, 200-step
-episodes and $S_0 \sim \mathcal{U}[0.2K, K]$. Several other values were first
-tries that we kept without a search: $K = 1$, which only sets the units; the
-two harvester types' parameter ranges; and the 75/25 training mixture.
+$\epsilon = 0.05$, $S_{\mathrm{crit}} = 0.1K$, $h_0 = K/N$, $\gamma_G = 0.99$,
+200-step episodes and $S_0 \sim \mathcal{U}[0.2K, K]$. Several other values were
+first tries that we kept without a search: $K = 1$, which only sets the units;
+the two harvester types' parameter ranges; and the 75/25 training mixture.
 
 \paragraph{The pilot sweep.} We set the remaining parameters with a pilot
 sweep, before training any governor. It scored each candidate configuration
@@ -81,12 +81,12 @@ ignoring the change costs 0.93. We therefore made that change an evaluation
 scenario, aggressive entry, rather than a training condition.
 
 \paragraph{Noise.} Criterion 7 was to choose the smallest $\sigma$ that lowers
-the best constant charge's return by at least 1 while criterion 2 still holds.
-No value did. Demand noise up to 0.02 slightly raised that return, from
+the best constant charge's return by at least 1 while criteria 2a and 2b still
+hold. No value did. Demand noise up to 0.02 slightly raised that return, from
 $-1.04$ to $-0.84$, because the zero floor on requests turns symmetric noise
 into extra expected catch near a harvester's shut-off charge. After the sweep,
-we added a fallback rule: the largest $\sigma$ tried at which criterion 2
-still holds, which is $\sigma = 0.02$. It lowers the informed reference's
+we added a fallback rule: the largest $\sigma$ tried at which criteria 2a and 2b
+still hold, which is $\sigma = 0.02$. It lowers the informed reference's
 return by 0.22, and only the noise scenario uses it.
 
 \paragraph{Learnability.} With these values frozen, we checked criterion 6:

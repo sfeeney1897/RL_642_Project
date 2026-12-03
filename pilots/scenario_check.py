@@ -10,7 +10,7 @@ baseline tuning or Sean's held-out evaluation. For each scenario it records:
     recovery_feasible = False below 80%, and flagged scenarios are kept, not dropped,
     as the protocol says;
   - the mean return, SE and depletion rate of the informed and fleet-blind references
-    and of the four tuned baselines.
+    and of the four baselines.
 It writes pilots/results/scenarios.json. Sean's evaluation on held-out seeds gives the
 official numbers.
 
