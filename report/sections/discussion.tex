@@ -30,8 +30,7 @@ rule whose three parameters came from a search over 260 combinations. On the
 training mix, PPO returns 8.74 and RecurrentPPO 8.76, against 8.70 for the stock
 rule and 8.82 for the informed reference (Table~\ref{tab:results-main}).
 
-\paragraph{With memory, the policy held up zero-shot.} The recurrent governor
-depleted the stock in at most 0.6\% of episodes in every scenario
+\paragraph{The recurrent governor held up zero-shot.} It depleted the stock in at most 0.6\% of episodes in every scenario
 (Table~\ref{tab:results-depletion}). It beat the tuned rule by a small but clear
 margin, between 0.05 and 0.15, in five of the nine: the training mix, healthy
 starts, demand noise, recruitment shocks and aggressive entry
@@ -79,7 +78,8 @@ governors. Each has its own network, inputs and hyperparameters: the recurrent
 governor's learning rate, for example, is a third of PPO's. One possibility is
 that PPO's eleven inputs, with five steps of catches and charges, leave it more
 ways to extrapolate badly to fleets it never met than the recurrent governor's
-three.
+three. So our results show that the governor with learned memory generalized
+better, not how much of its lead is due to memory.
 
 \subsection{Deficiencies}
 
@@ -88,10 +88,11 @@ best validation return between 400{,}000 and 600{,}000 steps, and three of the
 five then lost more than three points at some later checkpoint
 (Figure~\ref{fig:learning-curves}). For both algorithms, we therefore evaluated
 each seed's saved policy with the best validation return. We chose this rule
-after seeing the runs, and our finding about memory depends on it. The final
-recurrent policies return only 6.94 on the training mix and $-35.38$ with
-all-aggressive fleets, below PPO's final 8.65 and $-9.89$
-(Table~\ref{tab:best-vs-final}). The rule looks only at the training mix, so it
+after seeing the runs, and our main finding depends on it. The final recurrent
+policies return only 6.94 on the training mix and $-35.38$ with all-aggressive
+fleets, below PPO's final 8.65 and $-9.89$ (Table~\ref{tab:best-vs-final}). With
+all-aggressive fleets, they deplete the stock in 54.2\% of episodes, against
+0.6\% for the selected ones. The rule looks only at the training mix, so it
 leaks nothing about the shifts, but a governor that needs it is harder to trust.
 Earlier work suggests both a cause and a remedy. TRPO is derived from a
 procedure with guaranteed monotonic improvement~\cite{schulman2015trpo}, and
@@ -128,6 +129,10 @@ one.
     harvesters anew for each episode, or raising it gradually as a curriculum,
     would bring the shifted fleets into training. This is the most direct way to
     close the gap to the informed reference.
+  \item \textbf{A matched test of memory.} Both governors would get the same
+    inputs and the same tuning budget, and the recurrent one would also run with
+    its memory reset at every step. That would show how much of its lead comes
+    from memory.
   \item \textbf{An off-policy recurrent learner,} such as SAC with an LSTM, to
     make training more stable and to reuse its data.
   \item \textbf{A stronger reference.} When the fleet is known and fixed, the

@@ -14,12 +14,14 @@
 %   reward_terms), 2eec5ff (sample_population), 3b53a15 (_init_history, step),
 %   3b3d3d1 (the fleet-change schedule) and 0ad02a1 (the informed reference's
 %   methods). The README's "AI assistance" section says the same things, so
-%   change both together.
+%   change both together. Codex's own commits are 31e445b to 1d376a2, on the branch
+%   ahad-writing. They also hold its drafts of Sean's sections, which aren't used
+%   here.
 % ============================================================================
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
 
-\todo{Sean: check what this says about the learning track and your sections. Both: make sure we have reviewed all of it and can explain any part, as it says below. Then delete this marker.}
+\todo{Sean: check what this says about the learning track and your sections, and if you use Codex's drafts of your sections, say so here. Both: make sure we have reviewed all of it and can explain any part, as it says below. Then delete this marker.}
 We used Claude Code~\cite{anthropic2026claudecode}, an AI coding assistant, on
 both tracks of this project, as the course's AI policy allows, and we disclose
 it here.
@@ -32,7 +34,7 @@ sampler; the environment's step and observation history; the fleet-change
 schedule; and the informed reference's methods. From November 25, Claude Code
 wrote the pilot, baseline, tuning and scenario code. On the learning track, it
 wrote the training, tuning, evaluation, statistics and figure code at Sean's
-direction. Each module's docstring says what Claude Code wrote.
+direction. Each module's docstring says what an AI tool wrote.
 
 \paragraph{Writing.} Claude Code set up this report's structure and drafted the
 abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
@@ -40,6 +42,16 @@ abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
 and~\ref{sec:conclusion}, from our proposal and survey, the code and our result
 files. It also drafted our design notes, the README and the video's script,
 built the video's slides, and helped edit the rest of the text.
+
+\paragraph{Review.} On December 2, at Ahad's request, OpenAI
+Codex~\cite{openai2026codex}, another AI coding assistant, reviewed the project.
+It changed how our statistics compare a governor's selected and final policies,
+which share a training seed, and made the main training script check a finished
+run's settings before reusing it, with tests for both. It also found
+one of our sources~\cite{ward1994entry}, and statements in the report, the
+video's script and the slides that were wrong or too strong. Claude Code checked
+these points against the simulator and our result files, and made the
+corrections.
 
 We reviewed and tested all of it and can explain any part of it, and every
 number in this report comes from runs that we performed.

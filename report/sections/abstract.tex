@@ -21,7 +21,9 @@ knows every harvester. On the training mix, both governors matched a tuned
 stock-dependent rule (returns of 8.74 and 8.76, against 8.70). With
 all-aggressive fleets, the recurrent governor returned 6.81 and depleted the
 stock in 0.6\% of episodes, while PPO returned 1.06 and depleted it in 17.4\%.
-Learned memory is what made learning generalize. But with five training seeds,
-the recurrent governor's lead over the tuned rule (6.41) was not statistically
-clear, and its training was unstable and took 15 times as long as PPO's.
+Of the two, only the governor with learned memory held up. But with five
+training seeds, its lead over the tuned rule (6.41) was not statistically clear.
+Its training was also unstable and took 15 times as long as PPO's. These results
+use each seed's best validation checkpoint, and the final recurrent policies
+depleted the stock in 54.2\% of the same all-aggressive episodes.
 \end{abstract}

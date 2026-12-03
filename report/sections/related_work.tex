@@ -11,6 +11,9 @@
 %     faster than regulatory agencies can respond". The article is paywalled, so
 %     the sea urchin example was read in an excerpt of it:
 %     biopolitical.blogspot.com/2006/03/marine-resources-and-property-rights.html
+%   - ward1994entry: its abstract (Crossref, doi 10.2307/1243751) says that fleet
+%     size "exhibits a strong negative impact on the probability of entry". Codex
+%     found this source, and Claude Code checked it.
 %   - From the course's reading list (people.engr.tamu.edu/guni/csce642):
 %     schulman2015trpo, haarnoja2018sac, and Sutton & Barto's Ch. 12 (TD(lambda)),
 %     Ch. 13 (policy gradients) and Sec. 17.3 (k-th order histories and learned
@@ -54,12 +57,14 @@ escapement would solve $\gamma_G f'(X^*) = 1$ for the growth function
 $f(X) = X + rX(1 - X/K)$. For our parameters, that gives $X^* = 0.49K$, close
 to the reference's target of $K/2$.
 
-Real fleets also change. Palomares and Pauly~\cite{palomares2019creep} collect
-51 estimates of how fast technology raises vessels' fishing power, most of
-them around 2--4\% per year. Berkes et al.~\cite{berkes2006roving} describe
+Real fleets also change. Vessels enter and leave: Ward and
+Sutinen~\cite{ward1994entry} model that choice in the Gulf of Mexico shrimp
+fishery, and find that a larger fleet makes entry much less likely. Palomares and
+Pauly~\cite{palomares2019creep} collect 51 estimates of how fast technology raises
+vessels' fishing power, most of them around 2--4\% per year. Berkes et al.~\cite{berkes2006roving} describe
 exploitation that depletes stocks faster than agencies can respond. In Maine,
 an unregulated sea urchin harvest began in 1987 to supply the Japanese market,
-grew explosively, and rapidly depleted the stocks. Both motivate testing a
+grew explosively, and rapidly depleted the stocks. These motivate testing a
 governor on fleets more aggressive than those it trained on, and on aggressive
 newcomers who arrive mid-episode.
 

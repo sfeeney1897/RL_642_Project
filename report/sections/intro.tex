@@ -48,13 +48,15 @@ every harvester.
 
 Our answer is a qualified yes. Both learned governors matched a carefully
 tuned stock-dependent rule on the training mix, with returns of 8.74 and 8.76
-against the rule's 8.70. Under the shift to more aggressive fleets, memory is
-what made learning generalize. With an all-aggressive fleet, the recurrent
-governor's return was 6.81, against 6.41 for the tuned rule and 1.06 for the
-feedforward governor, whose results depended on its training seed. In every
-scenario, the recurrent governor depleted the stock in at most 0.6\% of
-episodes. With five training seeds, however, neither governor clearly beat the
-tuned rule under the shift.
+against the rule's 8.70. Under the shift to more aggressive fleets, only the
+recurrent governor held up. With an all-aggressive fleet, its return was 6.81,
+against 6.41 for the tuned rule and 1.06 for the feedforward governor, whose
+results depended on its training seed. In every scenario, the recurrent governor
+depleted the stock in at most 0.6\% of episodes. The answer is qualified for two
+reasons. With five training seeds, neither governor clearly beat the tuned rule
+under the shift. And recurrent training was unstable, so these results use each
+seed's best validation checkpoint. The final recurrent policies depleted the
+stock in 54.2\% of the all-aggressive episodes.
 
 Our contributions are:
 \begin{itemize}
@@ -67,9 +69,9 @@ Our contributions are:
     factor from training, the same 500 held-out episodes for every
     controller, and uncertainty estimates that separate training-seed from
     episode variation;
-  \item evidence that memory, not learning alone, is what lets a learned
-    governor generalize to more aggressive fleets, and an explanation of why a
-    stock-only rule is hard to beat here: the stock carries most of the
+  \item evidence that a governor with learned memory can generalize to more
+    aggressive fleets where a feedforward one does not, and an explanation of why
+    a stock-only rule is hard to beat here: the stock carries most of the
     information a controller needs until the fleet shifts.
 \end{itemize}
 

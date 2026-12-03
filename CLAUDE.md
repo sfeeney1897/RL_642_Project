@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
+**Before pushing, run `git fetch` and look at what's new on your branch.** On Dec 2, Claude Code and OpenAI Codex both worked on `ahad-writing` without knowing it. Use a separate branch for each tool.
+
 Two-person RL course project (assignment spec: `course_context.txt`). Practice-type project: train a **governor** that sets a per-unit extraction charge on a simulated fishery shared by heterogeneous, self-interested harvesters, then test whether it generalizes zero-shot to harvester populations unseen in training.
 
 `README.md` is the run guide that graders use: the setup, `python quickstart.py` (a three-minute demo, tested in `tests/test_quickstart.py`), every reproduction command with its run time, and the AI-assistance section. Update it when a command changes.

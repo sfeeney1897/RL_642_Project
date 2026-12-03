@@ -47,9 +47,9 @@ On screen:
 
 ### Slide 3: Why it's sequential
 
-On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`.
+On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`. The plotted stock is the one at the start of each step, after regrowth. That's why the informed reference's line is at 62.5% of capacity, although it leaves 50% in the water after each catch.
 
-> The problem is sequential: the fish left in the water regrow, so today's charge shapes tomorrow's stock. In this episode, with no charge, the stock collapses within a few steps. Good controllers charge heavily while the stock is low, then hold it near the level where it regrows fastest.
+> The problem is sequential: the fish left in the water regrow, so today's charge shapes tomorrow's stock. In this episode, with no charge, a single step takes the stock from 30 percent of capacity to about 2. Good controllers charge heavily while the stock is low, then leave about half of capacity in the water, which is where it regrows fastest.
 
 ### Slide 4: The simulator
 
@@ -96,19 +96,19 @@ On screen:
 
 On screen: the return as the share of aggressive harvesters grows, a table of returns and depletion at 100% aggressive, and RecurrentPPO's lead over PPO and over the stock rule there.
 
-> Here's the main result. On the training mix, both governors and the stock rule are within a tenth of each other. Now make the fleet more aggressive. PPO falls apart on some seeds: with a fully aggressive fleet, it averages about 1 and depletes the stock in 17 percent of episodes. The recurrent governor holds 6.8 and depletes in under 1 percent. Memory is worth almost 6 points there, and the 95 percent confidence interval stays above zero. But against the tuned stock rule, the recurrent governor's lead of 0.4 isn't significant with five seeds.
+> Here's the main result. On the training mix, both governors and the stock rule are within a tenth of each other. Now make the fleet more aggressive. PPO falls apart on some seeds: with a fully aggressive fleet, it averages about 1 and depletes the stock in 17 percent of episodes. The recurrent governor holds 6.8 and depletes in under 1 percent. Its lead over PPO is almost 6 points there, and the 95 percent confidence interval stays above zero. But against the tuned stock rule, the recurrent governor's lead of 0.4 isn't significant with five seeds.
 
 ### Slide 9: The other scenarios
 
 On screen: RecurrentPPO's lead over the stock rule and over PPO in the five other scenarios, with 95% intervals.
 
-> Elsewhere, the recurrent governor beats the stock rule by a little over a tenth under recruitment shocks and aggressive entry: small, but clear. *(cut if long)* Memory didn't help with noisy demand.
+> Elsewhere, the recurrent governor beats the stock rule by a little over a tenth under recruitment shocks and aggressive entry: small, but clear. *(cut if long)* Under noisy demand, it didn't clearly beat PPO.
 
 ### Slide 10: Takeaways
 
 On screen: three takeaways, and where the full results and the code are.
 
-> So, with no model of the fishery and no knowledge of the fleet, a learned governor matched a tuned rule, and with memory it held up on fleets far more aggressive than it usually saw in training. It didn't clearly beat the tuned rule, recurrent training was unstable and costly, and the informed reference shows there's still room to improve. Thanks for watching!
+> So, with no model of the fishery and no knowledge of the fleet, both governors matched a tuned rule, and the recurrent one also held up on fleets far more aggressive than it usually saw in training. But it didn't clearly beat the tuned rule, and its training was slow and unstable. If we use the final policies instead of the best checkpoints, it depletes the stock in more than half of the fully aggressive episodes. Thanks for watching!
 
 ---
 
@@ -118,15 +118,17 @@ Every number above comes from our own runs (200-step evaluation, 500 held-out ep
 
 | Claim in the script | Source |
 |---|---|
-| No charge collapses the stock within a few steps | `report/figures/episode.pdf` |
+| With no charge, one step takes the stock from 30% of capacity to about 2% | 0.30K to 0.0224K, the episode in `report/figures/episode.pdf` |
+| Good controllers leave about half of capacity in the water | After step 50 of that episode, the median after each catch is 0.50K for the informed reference and 0.45K for the stock rule |
 | The stock rule comes within about 0.1 of the informed reference on the training mix | 8.70 vs 8.82, `report/tables/results_main.tex` |
 | About 25 min per PPO seed and almost 6 h per RecurrentPPO seed | `experiments/results/main_runs_*.json` |
 | Both governors and the stock rule are within 0.1 on the training mix | 8.76, 8.74 and 8.70, `results_main.tex` |
 | PPO averages about 1 and depletes 17% at 100% aggressive | 1.06 and 17.4%, `results_main.tex`, `results_depletion.tex` |
 | RecurrentPPO holds 6.8 and depletes under 1% | 6.81 and 0.6% |
-| Memory is worth almost 6, with a CI above zero | +5.75 [+0.97, +12.82], `results_diffs.tex` |
+| RecurrentPPO leads PPO by almost 6, with a CI above zero | +5.75 [+0.97, +12.82], `results_diffs.tex` |
 | Lead over the stock rule of 0.4, not significant | +0.41 [−0.10, +0.77] |
 | A little over 0.1 ahead with recruitment shocks and aggressive entry | +0.15 [+0.13, +0.18] and +0.11 [+0.05, +0.15] |
-| Memory didn't help with noisy demand | RecurrentPPO − PPO +0.03 [−0.02, +0.07] |
+| Under noisy demand, it didn't clearly beat PPO | RecurrentPPO − PPO +0.03 [−0.02, +0.07] |
+| The final recurrent policies deplete more than half of the fully aggressive episodes | 54.2%, against 0.6% for the best checkpoints, `results_depletion.tex` |
 
-*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. We edit them and speak the script ourselves.*
+*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. OpenAI Codex reviewed both that evening, and Claude Code corrected them where its review was right. We edit them and speak the script ourselves.*
