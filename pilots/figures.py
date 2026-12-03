@@ -22,6 +22,7 @@ AI use: Claude Code wrote this module on 2026-11-25.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import matplotlib
@@ -45,6 +46,8 @@ TEXT, TEXT_2, RULE, GRID = "#191919", "#666666", "#9c9c9c", "#e6e6e6"
 
 EPISODE_SEED = 10_300  # from the scenario-preview range, not an evaluation seed
 EPISODE_S0 = 0.3  # a depleted-ish start, so recovery is visible
+
+logging.getLogger("fontTools").setLevel(logging.ERROR)  # no warnings about the dates inside a font file
 
 
 def _style() -> None:

@@ -380,6 +380,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     args = parser.parse_args(argv)
     make_all(args.results_dir, args.max_steps)
+    print(f"wrote {FIGURES} and {TABLES}")
 
 
 if __name__ == "__main__":
