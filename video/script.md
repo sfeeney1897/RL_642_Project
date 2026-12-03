@@ -5,7 +5,7 @@ The course asks for a video of 5 minutes or less, in mp4, that summarizes the pr
 - **Two parts of about 2:20 each,** 330 to 345 spoken words apiece. At 150 words a minute, with a second between slides, the whole video runs about 4:40. Five minutes is the limit, so stop and cut if your part passes 2:25.
 - **Ahad reads Part 1:** the question, the problem, the simulator and the baselines.
 - **Sean reads Part 2:** the two governors, how we tested them, the results and the takeaways.
-- **We record separately.** Ahad records Part 1 on his own and sends the file to Sean. Sean records Part 2, joins the two parts, exports an mp4, and uploads it.
+- **We record separately.** Ahad records Part 1 and sends the file to Sean. Sean records Part 2, joins the two parts, exports an mp4, and uploads it.
 
 Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, a copy of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them, and where the spoken lines below are the speaker notes. The deck's charts are redrawn from our result files, because the report's figures are sized for a page.
 
@@ -22,7 +22,7 @@ Each block names the slide that's on screen while you speak. The slides are in `
   - If you run long, drop the sentences marked *(cut if long)*.
   - Don't speed up.
 - **Keep the edit easy:**
-  - Leave two seconds of silence at the start and end of your part, and between slides.
+  - Leave two seconds of silence at the start and end of your part, and between slides. When joining the parts, Sean trims each pause to about a second.
   - If you stumble, pause, then restart the sentence. The editor cuts the bad take.
 - **Say the numbers as written.** For example, "6.8" is "six point eight". These are the report's numbers, rounded for speech. The exact ones are in `report/tables/results_main.tex` and `results_diffs.tex`.
 

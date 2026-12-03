@@ -15,7 +15,7 @@ Mark a task done by changing `[ ]` to `[x]` and pushing. If you swap tasks or tr
 | Also owns | README, final report PDF (from Dec 1) | Main training runs, video editing and unlisted upload (from Dec 1) |
 | Video | Part 1 of `video/script.md`: the question, the problem, the simulator, the baselines (about 2:20) | Part 2: the governors, the evaluation, the results, the takeaways (about 2:20) |
 
-**From Tue Dec 1 (Ahad's call):** Claude Code drafts all of Ahad's remaining writing: his report sections, first drafts of the shared sections (abstract, discussion, conclusion), the README and the video slides. It also builds and checks the final PDF. Ahad reads the drafts so he can explain them, records Part 1 of the video, and submits. Sean's sections and the video editing stay with Sean.
+**From Tue Dec 1 (Ahad's call):** Claude Code drafts all of Ahad's remaining writing: the simulator track's report sections, first drafts of the shared sections (abstract, discussion, conclusion), the README and the video slides. It also builds and checks the final PDF. Ahad reads the drafts, to be able to explain them, records Part 1 of the video, and submits. Sean's sections and the video editing stay with Sean.
 
 ## Ahad: simulator and controllers
 
