@@ -1,7 +1,8 @@
 """Tests for experiments/stats.py and a smoke test of experiments/figures.py.
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. OpenAI
-Codex added the last one on 2026-12-02 at Ahad's.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added the one about
+half steps.
 """
 
 from __future__ import annotations
@@ -93,6 +94,17 @@ def test_figures_and_tables_build(tmp_path):
         assert (tmp_path / name).stat().st_size > 0
     main = (tmp_path / "results_main.tex").read_text()
     assert main.count(r"\\") == 1 + len(SCENARIOS) and r"\bottomrule" in main
+
+
+def test_the_secondary_table_keeps_half_steps(tmp_path):
+    summary = summarize(_fake_episodes())  # every recovery takes 12 steps
+    for scenario, median in (("training", 1.5), ("aggressive_heavy", 54.5), ("aggressive_entry", np.nan)):
+        row = (summary["scenario"] == scenario) & (summary["controller"] == "adaptive")
+        summary.loc[row, "recovery_time_median"] = median
+    figures.results_secondary_table(summary, tmp_path, "test")
+    rows = [line.split(" & ") for line in (tmp_path / "results_secondary.tex").read_text().splitlines()]
+    assert [r[4] for r in rows if r[1:2] == ["Adaptive feedback"]] == ["1.5", "54.5", "--"]
+    assert [r[4] for r in rows if r[1:2] == ["Stock rule"]] == ["12", "12", "12"]
 
 
 def test_selected_and_final_are_paired_by_training_seed():
