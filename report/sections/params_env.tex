@@ -13,10 +13,10 @@
 \label{sec:params-env}
 
 We used the values our proposal fixed as specified: $N = 8$,
-$\epsilon = 0.05$, $S_{\mathrm{crit}} = 0.1K$, $\gamma_G = 0.99$, 200-step
-episodes and $S_0 \sim \mathcal{U}[0.2K, K]$. Several other values were first
-tries that we kept without a search: $K = 1$, which only sets the units; the
-two harvester types' parameter ranges; and the 75/25 training mixture.
+$\epsilon = 0.05$, $S_{\mathrm{crit}} = 0.1K$, $h_0 = K/N$, $\gamma_G = 0.99$,
+200-step episodes and $S_0 \sim \mathcal{U}[0.2K, K]$. Several other values were
+first tries that we kept without a search: $K = 1$, which only sets the units;
+the two harvester types' parameter ranges; and the 75/25 training mixture.
 
 \paragraph{The pilot sweep.} We set the remaining parameters with a pilot
 sweep, before training any governor. It scored each candidate configuration

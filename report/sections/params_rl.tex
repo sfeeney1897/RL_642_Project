@@ -5,6 +5,8 @@
 % completed by Claude Code. Checked against tuning/tune.py (the method, agreed on
 % Nov 27, and the search space, written once), tuning/results/ (the scores, the
 % choices and their reasons) and the defaults in the installed libraries.
+% Claude Code added the last subsection on Dec 2. Its values are constants in
+% experiments/ and tuning/tune.py that have had one value since they were written.
 % ============================================================================
 \subsection{RL Hyperparameters}
 \label{sec:params-rl}
@@ -51,3 +53,15 @@ is better early in training.
   \label{tab:rl-tuning}
   \fitwidth{\input{tables/rl_tuning}}
 \end{table}
+
+\subsection{Training and Evaluation Settings}
+\label{sec:params-eval}
+
+Our proposal fixed the five training seeds, the feedforward governor's five-step
+history and the ten steps that a recovery must last. The other settings are the first
+values that we tried, and we never changed them: one million training steps per seed, a
+saved policy every 100{,}000 steps, 200 validation and 500 held-out episodes, 400 steps
+(twice the training length) for the longer evaluation, 10{,}000 bootstrap replicates,
+and the informed reference's 201 candidate charges, which are 0.015 apart. The training
+budget does not seem too small: every seed's best policy came before its end
+(Figure~\ref{fig:learning-curves}).
