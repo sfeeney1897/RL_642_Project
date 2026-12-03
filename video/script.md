@@ -5,8 +5,8 @@ The course asks for a video of 5 minutes or less, in mp4, that summarizes the pr
 The video is for someone who has never seen the project. The slides use the report's names. Ahad explains the problem in everyday words: the lake is the fishery, the fee is the charge, a greedy person is an aggressive harvester, a game is an episode, and points are the reward. From slide 6 on, we use the report's names out loud too. The small print at the bottom of the slides has the statistics.
 
 - **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It's in `video/part1.mp4`, and takes 3:34.
-- **Sean reads Part 2,** slides 7 to 11: the two governors, their training, the results, and what we learned.
-- **Five minutes is the limit, so aim for about 1:50 in Part 2.** If you run long, leave out the sentence marked *(cut if long)*. Claude Code then shortens Part 1 so that both parts fit.
+- **Sean reads Part 2,** slides 7 to 11: the two governors, their training, the results, and what we learned. Sean is also responsible for the finished video.
+- **Five minutes is the limit, so aim for about 1:50 in Part 2.** If you run long, leave out the sentence marked *(cut if long)*. Part 1 has to get about 25 seconds shorter too (see "How to finish the video").
 
 Each block names the slide that's on screen while you speak. The slides are in `video/slides.pdf`, and in `video/slides.key` for Keynote. Both are copies of [the deck on claude.ai](https://claude.ai/artifact/R36QpbdEbat3D29huS5bp3), where Ahad can edit them. The deck and the Keynote file have the spoken lines below as speaker notes. The charts are drawn from our result files.
 
@@ -14,13 +14,27 @@ Each block names the slide that's on screen while you speak. The slides are in `
 
 - **Record only your voice, one clip per slide.** You don't need to show the slides. Any recorder works, such as Sound Recorder on Windows.
 - **Mistakes are fine.** If you stumble, pause for a second and say the whole sentence again.
-- **Send the clips to Ahad.** Claude Code cuts the mistakes and the long pauses, removes the background noise, and lays the clips over the slides, as it did for Part 1. Ahad checks the finished video and uploads it.
 - **Use your own words.** Change any line that you wouldn't say like that. Keep the names and the numbers, and these words, because the sentences are wrong without them:
   - "**about** as good as our two benchmarks" and "we only decided that after we saw this" (slide 8);
   - "a 25 percent **chance**" and "in **less than** 1 percent" (slide 9);
   - "we can't say for sure" (slide 10);
   - "**only** if we pick its best checkpoints" (slide 11).
 - **Keep the sound even.** Use the same room, the same microphone and the same distance for every clip.
+
+## How to finish the video
+
+1. **Put Part 2 after `video/part1.mp4`,** with each clip over its slide (pages 7 to 11 of `video/slides.pdf`). Part 1 is 1920 × 1080 with 30 frames a second. Make your voice about as loud as Ahad's.
+2. **Keep it under 5 minutes.** These sentences can go from Part 1 without losing the thread. The times are those of `video/part1.mp4` as it is now, so cut in this order, from the end to the start. All four together save 25 seconds, and leave 1:51 for Part 2.
+
+| Slide | Sentence | Cut from | to | Saves |
+|---|---|---|---|---|
+| 6 | "And now, I'm going to pass it along to Sean …" | 3:26.4 | the end | 7 s |
+| 6 | "In this example that we have, they both do the same thing with the typical group." | 3:07.0 | 3:11.7 | 5 s |
+| 4 | "So in this toy example, we set the initial population … of the lake." | 1:31.2 | 1:39.4 | 8 s |
+| 3 | "However, it will be fewer fish than if the fee were lower. And here is the most difficult part." | 0:57.3 | 1:02.6 | 5 s |
+
+3. **Upload it to YouTube as unlisted,** and send Ahad the link for the top of the report.
+4. **If you use an AI tool to edit,** add it to the AI-use section (`report/sections/ai_use.tex`) and to the README.
 
 ---
 
@@ -164,4 +178,4 @@ Every number above comes from our own runs. The returns and the depletion rates 
 | 10 | They're all about the same in the five other tests | The stock rule, RecurrentPPO and the informed reference are within 0.23 of each other in every test. RecurrentPPO leads the stock rule by +0.06, +0.05, +0.15 and +0.11, with intervals just above zero, and is 0.04 behind from a depleted start [−0.32, +0.06], `experiments/results/stats_h200.csv` |
 | 11 | RecurrentPPO holds up only if we pick its best checkpoints | When everybody's aggressive, the last checkpoints deplete the stock in 54.2% of the episodes, against 0.6% for the best ones, `results_depletion.tex` |
 
-*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. OpenAI Codex reviewed both that evening, and Claude Code corrected them where its review was right. On 2026-12-03, Claude Code rewrote both on Ahad's feedback, with the report's names on the slides and both benchmarks on every chart of our results. Ahad recorded Part 1 in their own words, and Claude Code matched the script and the slides to the recording. Claude Code also edits the video: it transcribes our recordings on Ahad's computer to find the cuts, takes out the mistakes and long pauses, removes the background noise with macOS's voice isolation, and lays the sound over the slides. The voices are ours, and none of them is generated.*
+*AI use: at Ahad's request, Claude Code (Opus 5.5) drafted this script on 2026-12-01 from the report's results, and built the slides on 2026-12-02. OpenAI Codex reviewed both that evening, and Claude Code corrected them where its review was right. On 2026-12-03, Claude Code rewrote both on Ahad's feedback, with the report's names on the slides and both benchmarks on every chart of our results. Ahad recorded Part 1 in their own words, and Claude Code matched the script and the slides to the recording. Claude Code also edited parts of the video: it transcribed the recordings on Ahad's computer to find the cuts, took out the mistakes and long pauses, removed the background noise with macOS's voice isolation, and laid the sound over the slides. Sean is responsible for the finished video. The voices are ours, and none of them is generated.*
