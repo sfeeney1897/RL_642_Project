@@ -26,6 +26,13 @@ from fishery.scenarios import SCENARIOS, make_env
 from training.train import DEFAULT_OUT_ROOT, load_run, train
 
 
+def positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def compare(run_dir: Path, scenarios: list[str], episodes: int) -> pd.DataFrame:
     """Each controller's mean return and share of depleted episodes, all on the same episodes."""
     rows = []
@@ -41,8 +48,8 @@ def compare(run_dir: Path, scenarios: list[str], episodes: int) -> pd.DataFrame:
 
 def main(argv: list[str] | None = None) -> pd.DataFrame:
     parser = argparse.ArgumentParser(description="Train a small PPO governor and compare it with the baselines.")
-    parser.add_argument("--timesteps", type=int, default=300_000)
-    parser.add_argument("--episodes", type=int, default=50, help="held-out episodes per scenario")
+    parser.add_argument("--timesteps", type=positive_int, default=300_000)
+    parser.add_argument("--episodes", type=positive_int, default=50, help="held-out episodes per scenario")
     parser.add_argument("--scenarios", nargs="+", choices=list(SCENARIOS), default=["training", "aggressive_only"])
     parser.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
     args = parser.parse_args(argv)

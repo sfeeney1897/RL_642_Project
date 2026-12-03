@@ -45,6 +45,16 @@ def test_a_second_run_reuses_the_trained_governor(first_run, monkeypatch):
     pd.testing.assert_frame_equal(quickstart.main(args), table)
 
 
+@pytest.mark.parametrize("option", ["--timesteps", "--episodes"])
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_steps_and_episodes_must_be_positive(tmp_path, capsys, option, value):
+    args = {"--timesteps": "64", "--episodes": "1", "--out-root": str(tmp_path), option: value}
+    with pytest.raises(SystemExit):
+        quickstart.main([word for pair in args.items() for word in pair])
+    assert "must be at least 1" in capsys.readouterr().err
+    assert not any(tmp_path.iterdir())  # it trained nothing
+
+
 def test_an_unfinished_run_is_reported_not_used(tmp_path):
     (tmp_path / "ppo" / "quickstart_64").mkdir(parents=True)  # a training run that was interrupted
     with pytest.raises(SystemExit, match="unfinished"):
