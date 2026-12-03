@@ -62,6 +62,15 @@ def _style() -> None:
     })
 
 
+def _save(fig, out: Path, name: str) -> None:
+    """Save a PDF for the report, and a PNG to look at. A PDF normally records when it was
+    drawn. Without that, drawing it again gives the same file."""
+    out.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out / f"{name}.pdf", metadata={"CreationDate": None})
+    fig.savefig(out / f"{name}.png", dpi=200)
+    plt.close(fig)
+
+
 def episode_figure(out: Path = FIGURES) -> dict:
     """One episode from S_0 = 0.3 K under the informed reference, the tuned stock rule,
     the tuned constant charge and no charge: the stock (top) and the charge (bottom)."""
@@ -106,10 +115,7 @@ def episode_figure(out: Path = FIGURES) -> dict:
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper center", ncol=4,
                bbox_to_anchor=(0.55, 1.0), handlelength=1.6, columnspacing=1.2)
     fig.subplots_adjust(top=0.9)
-    out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "episode.pdf")
-    fig.savefig(out / "episode.png", dpi=200)
-    plt.close(fig)
+    _save(fig, out, "episode")
     return {name: discounted_return(log.rewards) for name, log in logs}
 
 

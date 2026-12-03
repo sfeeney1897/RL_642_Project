@@ -3,7 +3,7 @@
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the one that pairs selected and final policies and
 the first versions of the two about the figures' contents, and Claude Code added the others
-about the figures, the seed means and half steps.
+about the figures, the tables and the seed means.
 """
 
 from __future__ import annotations
@@ -93,6 +93,37 @@ def test_figures_and_tables_build(tmp_path):
         assert (tmp_path / name).stat().st_size > 0
     main = (tmp_path / "results_main.tex").read_text()
     assert main.count(r"\\") == 1 + len(SCENARIOS) and r"\bottomrule" in main
+
+
+def test_drawing_a_figure_again_gives_the_same_file(tmp_path):
+    """So rerunning `python -m experiments.figures` changes nothing in git unless a result changed."""
+    for d in ("first", "second"):
+        figures.learning_curves_figure(figures.RESULTS_DIR, tmp_path / d)
+    first, second = ((tmp_path / d / "learning_curves.pdf").read_bytes() for d in ("first", "second"))
+    assert b"CreationDate" not in first and first == second
+
+
+def test_the_grouped_columns_hold_what_their_headers_say(tmp_path):
+    """RecurrentPPO, then PPO, each with its chosen policies, then its final ones."""
+    ep = _fake_episodes(n_ep=10)
+    order = ["recurrent_ppo", "recurrent_ppo_final", "ppo", "ppo_final", "stock_rule", "adaptive", "constant",
+             "informed_frozen"]
+    for k, controller in enumerate(order):  # controller k depletes k of the 10 episodes and always returns k
+        rows = ep["controller"] == controller
+        ep.loc[rows, "depleted"] = ep.loc[rows, "episode_seed"] < 100_000 + k
+        ep.loc[rows, "discounted_return"] = float(k)
+    figures.results_depletion_table(summarize(ep), tmp_path, "test")
+    figures.best_vs_final_table(compute_stats(ep, n_boot=20), tmp_path, "test")
+    depletion, returns = ([line.removesuffix(r" \\").split(" & ") for line in (tmp_path / name).read_text().splitlines()]
+                          for name in ("results_depletion.tex", "best_vs_final.tex"))
+    for table in (depletion, returns):
+        assert [r"", r"\multicolumn{2}{c}{RecurrentPPO}", r"\multicolumn{2}{c}{PPO}"] in [row[:3] for row in table]
+        assert ["Scenario", "Chosen", "Final", "Chosen", "Final"] in [row[:5] for row in table]
+    assert ["Training mix", "0.0", "10.0", "20.0", "30.0", "40.0", "50.0", "60.0", "70.0"] in depletion
+    assert ["Training mix", *(rf"${k}.00 \pm 0.00$" for k in range(4))] in returns
+    heads = [row[-4:] for row in depletion if row[0] in ("", "Scenario")]
+    assert [" ".join(words) for words in zip(*heads)] == ["Stock rule", "Adaptive feedback", "Constant charge",
+                                                          "Frozen reference"]
 
 
 def test_the_secondary_table_keeps_half_steps(tmp_path):
