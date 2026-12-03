@@ -41,12 +41,14 @@ Training runs go to runs/tuning/<algo>/<trial>_seed<S>/ (git-ignored). A finishe
 keeps its eval.json, so rerunning the command skips it and only trains what's missing. If a
 finished run was made with other settings, the command stops before it trains anything. The
 results are written only once all of them are ready, and --select-only with some runs missing
-doesn't replace a choice that's already saved.
+doesn't replace a choice that's already saved. A smaller set of trials or training seeds also
+needs its own --results-dir.
 
 AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex found that a score could be reused under other settings and
 that a failed choice could leave half-written results. Claude Code added the check on finished
-runs, and Codex protected the results.
+runs, and Codex protected the results, including when a rerun deliberately requests fewer
+trials or training seeds.
 """
 
 from __future__ import annotations
@@ -407,10 +409,21 @@ def tune(
                 checkpoint_freq=checkpoint_freq,
             ))
 
+    chosen_path = Path(results_dir) / f"{algo}_chosen.json"
+    if chosen_path.is_file():
+        previous = json.loads(chosen_path.read_text())
+        saved_seeds = previous.get("completed_seeds_by_trial")
+        if saved_seeds is None:  # The original full searches logged a shared seed list for all trials.
+            saved_seeds = {row["trial"]: previous["train_seeds"] for row in previous["ranking"]}
+        requested_runs = {(job["trial"], job["seed"]) for job in jobs}
+        if any((trial, seed) not in requested_runs for trial, seeds in saved_seeds.items() for seed in seeds):
+            raise ValueError(f"This search omits a saved trial or training seed in {chosen_path}. "
+                             "Use a separate --results-dir for a subset.")
+
     finished = [saved_result(**job) for job in jobs]  # stops here, before any training, if one has other settings
     if select_only:
         results = [r for r in finished if r is not None]
-        if results and len(results) < len(jobs) and (Path(results_dir) / f"{algo}_chosen.json").exists():
+        if results and len(results) < len(jobs) and chosen_path.is_file():
             raise ValueError(f"{len(jobs) - len(results)} of {len(jobs)} runs are missing, so this would replace the "
                              f"choice saved in {results_dir} with one from part of the search. "
                              "Use a separate --results-dir.")
