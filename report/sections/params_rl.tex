@@ -7,6 +7,10 @@
 % choices and their reasons) and the defaults in the installed libraries.
 % Claude Code added the last subsection on Dec 2. Its values are constants in
 % experiments/ and tuning/tune.py that have had one value since they were written.
+% Dec 3 (Claude Code, at Sean's request): the weaknesses of the recurrent search now
+% include the main runs' spread at 300,000 steps (experiments/results/
+% checkpoints_recurrent_ppo.csv, steps = 300000) and the second trial that passed the
+% rule (tuning/results/recurrent_ppo_summary.csv: lstm_hidden_size-64, 1.91 +- 0.90).
 % ============================================================================
 \subsection{RL Hyperparameters}
 \label{sec:params-rl}
@@ -37,11 +41,19 @@ trials.
     defaults, which are PPO's except for rollouts of 128 steps and minibatches of
     128.
 \end{itemize}
-The recurrent search is the weaker one, for two reasons. With one training seed,
-its standard error counts the variation between episodes but not between training
-runs. And 300{,}000 steps are too few to show the instability that appeared later
-in the main runs (Section~\ref{sec:methods}), so we know only that the lower rate
-is better early in training.
+The recurrent search is the weaker one, for three reasons. First, with one
+training seed, its standard error counts the variation between episodes but not
+between training runs, and that variation turned out to be large. Our five main
+runs used the chosen learning rate, and at 300{,}000 steps, where we scored the
+trials, their policies returned 5.59, 8.47, 8.48, 8.56 and 3.43 on the same
+validation episodes (Figure~\ref{fig:learning-curves}). That spread is wider than
+the lead of 2.46 that chose the learning rate, and the default's 6.12 lies inside
+it, so the choice rests on a single run of each. Second, another trial also
+passed our rule: an LSTM of 64 units led the defaults by $1.91 \pm 0.90$. The
+rule keeps only the best trial, so we neither combined the two changes nor tested
+the smaller network further. Third, 300{,}000 steps are too few to show the
+instability that appeared later in the main runs (Section~\ref{sec:methods}), so
+we know only that the lower rate did better early in training, for one seed.
 
 \begin{table}[htbp]
   \centering
