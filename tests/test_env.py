@@ -6,6 +6,7 @@ the reset history, step), so they fail until those are done. When this whole fil
 passes, the interface is ready for Sean (Handoff 1).
 
 Run: .venv/bin/python -m pytest tests/test_env.py -q
+OpenAI Codex added a nonfinite-input regression test during the December 2 audit.
 """
 
 from __future__ import annotations
@@ -584,3 +585,16 @@ def test_shocks_scale_regrowth_exactly_and_ignore_the_action(make_env):
         assert len(set(shocks)) == 200  # a fresh shock every step
         states.append(env.np_random.bit_generator.state)
     assert states[0] == states[1]  # one draw a step, whatever the action
+
+def test_nonfinite_fishery_inputs_are_rejected_before_mutation():
+    from fishery import FisheryConfig, FisheryEnv
+    for field in ("carrying_capacity", "tau_max", "intervention_cost", "depletion_penalty", "noise_sigma", "growth_noise_sigma"):
+        with pytest.raises(ValueError, match="finite"):
+            FisheryConfig(**{field: float("inf")})
+    env = FisheryEnv()
+    env.reset(seed=42)
+    before = env.population_params
+    with pytest.raises(ValueError, match="finite"):
+        env.replace_harvesters([0], float("nan"), 0.1)
+    for old, new in zip(before, env.population_params):
+        np.testing.assert_array_equal(old, new)

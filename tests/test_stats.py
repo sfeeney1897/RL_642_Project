@@ -3,6 +3,7 @@
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-29 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added the one about
 half steps.
+OpenAI Codex added a figure-range and final-policy regression test during the December 2 audit.
 """
 
 from __future__ import annotations
@@ -123,3 +124,24 @@ def test_selected_and_final_are_paired_by_training_seed():
     missing_seed = (data["controller"] == "ppo_final") & (data["train_seed"] == 8)
     with pytest.raises(ValueError, match="different training seeds"):
         compute_stats(data[~missing_seed], n_boot=20)
+
+def test_figures_include_full_intervals_and_final_policies(monkeypatch, tmp_path):
+    import matplotlib.pyplot as plt
+    from experiments import figures
+
+    stats, summary, _ = figures.load(figures.RESULTS_DIR, 400)
+    captured = {}
+    monkeypatch.setattr(figures, "_save", lambda fig, out, name: captured.setdefault(name, fig))
+    figures.fleet_shift_figure(stats, summary, None, tmp_path)
+    figure = captured["fleet_shift"]
+    lo, hi = figure.axes[0].get_ylim()
+    rows = stats[stats.scenario.isin(figures.FLEET_SHIFT)
+                 & stats.quantity.isin(["ppo", "recurrent_ppo", "stock_rule", "adaptive"])]
+    assert lo <= rows.ci_lo.min() and hi >= rows.ci_hi.max()
+    plt.close(figure)
+    figures.learning_curves_figure(figures.RESULTS_DIR, tmp_path)
+    figure = captured["learning_curves"]
+    for ax in figure.axes:
+        # Ten periodic checkpoints and the distinct final model are joined for each of the five seeds.
+        assert sum(len(line.get_xdata()) == 11 for line in ax.lines) == 5
+    plt.close(figure)

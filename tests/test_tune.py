@@ -4,6 +4,7 @@ step budgets (this checks the plumbing and the choosing rule, not learning).
 AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. On
 2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added those about
 reusing finished runs.
+OpenAI Codex added legacy-cache, output preservation, partial selection and tie-breaking tests during the December 2 audit.
 """
 
 from __future__ import annotations
@@ -351,3 +352,46 @@ def test_main_runs_checks_configuration_and_legacy_checkpoints(tmp_path):
     with pytest.raises(RuntimeError, match="hparams"):
         main_runs("ppo", {**TINY_PPO, "gamma": 0.9}, **args)
     assert manifest.read_bytes() == before
+
+
+def test_legacy_learning_curve_is_scored_on_requested_episodes(tmp_path, monkeypatch):
+    _tiny_tune(tmp_path, trials=make_trials("ppo", {}))
+    path = tmp_path / "runs" / "ppo" / "default_seed5" / "eval.json"
+    saved = json.loads(path.read_text())
+    saved.pop("curve_seeds")
+    for point in saved["curve"]:
+        point["return_mean"] = -999
+    path.write_text(json.dumps(saved))
+    monkeypatch.setattr(tune_mod, "train", lambda *a, **k: pytest.fail("legacy run retrained"))
+    _tiny_tune(tmp_path, trials=make_trials("ppo", {}), curve_episodes=1, select_only=True)
+    curves = pd.read_csv(tmp_path / "results" / "ppo_curves.csv")
+    seed = curves[curves.seed == 5]
+    assert (seed["return_mean"] != -999).all()
+    assert seed.iloc[-1]["return_mean"] == pytest.approx(saved["returns"][0])
+
+
+def test_empty_selection_preserves_previous_outputs(tmp_path):
+    _tiny_tune(tmp_path)
+    results = tmp_path / "results"
+    before = {p.name: p.read_bytes() for p in results.iterdir()}
+    with pytest.raises(ValueError, match="default trial has no results"):
+        _tiny_tune(tmp_path, out_root=tmp_path / "empty", select_only=True)
+    assert before == {p.name: p.read_bytes() for p in results.iterdir()}
+
+
+def test_partial_selection_records_completed_seeds_and_preserves_existing_results(tmp_path):
+    _tiny_tune(tmp_path, train_seeds=[5], trials=make_trials("ppo", {}))
+    output = tmp_path / "partial"
+    record = _tiny_tune(tmp_path, train_seeds=[5, 6], results_dir=output, select_only=True)
+    assert record["requested_train_seeds"] == [5, 6]
+    assert record["train_seeds"] == [5]
+    assert record["completed_seeds_by_trial"] == {"default": [5]}
+    assert record["n_requested_trials"] == 2 and record["n_trials"] == 1
+    with pytest.raises(ValueError, match="Partial tuning results"):
+        _tiny_tune(tmp_path, train_seeds=[5, 6], results_dir=output, select_only=True)
+
+
+def test_final_wins_tie_at_same_recorded_step():
+    from experiments.select_checkpoints import pick
+    rows = pd.DataFrame({"policy": ["model_128_steps", "final"], "steps": [128, 128], "return_mean": [8.5, 8.5]})
+    assert pick(rows)["policy"] == "final"
