@@ -30,8 +30,9 @@ Load a finished run for evaluation with load_run(run_dir) and make_env_for_run(r
 
 Training uses the CPU: SB3 recommends it for MLP policies.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-24 at Sean's request. OpenAI
-Codex added checkpoint_freq to the saved config on 2026-12-02 at Ahad's.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-24 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex added checkpoint_freq to the saved config, and Claude
+Code added settings_that_differ, from the check that Codex wrote for experiments.main_runs.
 The make_vec_env / CheckpointCallback / tensorboard_log usage follows the
 Stable-Baselines3 documentation (https://stable-baselines3.readthedocs.io).
 """
@@ -249,6 +250,28 @@ def train(
 
 def read_run_config(run_dir: Path | str) -> dict[str, Any]:
     return json.loads((Path(run_dir) / "run_config.json").read_text())
+
+
+def settings_that_differ(
+    run_dir: Path | str, algo: str, seed: int, total_timesteps: int, hparams: dict[str, Any], checkpoint_freq: int,
+    torch_threads: int,
+) -> list[str]:
+    """The settings of a saved run that aren't what train() would use now, given these arguments
+    and its defaults. Tuning and the main runs reuse a finished run only if this list is empty."""
+    saved = read_run_config(run_dir)
+    # FisheryConfig may have gained fields since. They take their defaults, as in make_env_for_run.
+    saved["env_config"] = dataclasses.asdict(make_config(saved["env_config"]))
+    _, policy, history_len = ALGOS[algo]
+    wanted = {
+        "algo": algo, "policy": policy, "seed": seed, "total_timesteps": total_timesteps,
+        "hparams": {**DEFAULT_HPARAMS, **hparams}, "env_config": dataclasses.asdict(make_config()),
+        "population": "training", "history_len": history_len, "n_envs": 1, "device": "cpu",
+        "torch_threads": torch_threads,
+    }
+    if "checkpoint_freq" in saved:  # runs from before 2026-12-02 didn't save it
+        wanted["checkpoint_freq"] = checkpoint_freq
+    saved, wanted = (json.loads(json.dumps(settings)) for settings in (saved, wanted))  # tuples to lists
+    return [name for name, value in wanted.items() if saved.get(name) != value]
 
 
 def load_run(run_dir: Path | str, checkpoint: str | None = None):

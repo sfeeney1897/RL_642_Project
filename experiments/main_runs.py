@@ -10,18 +10,19 @@ thread per process. Runs go to runs/main/<algo>/seed<S>/. A completed seed match
 configuration is skipped, so rerunning after an interruption only trains what's missing (an
 unfinished run directory is set aside, not deleted).
 
-The manifest experiments/results/main_runs_<algo>.json records the command, budget, seeds,
-hyperparameters (and the file they came from), git state, and each run's directory and
-wall-clock time, for the report and for the evaluation script.
+The manifest experiments/results/main_runs_<algo>.json records the command, its git state, the
+budget, seeds, hyperparameters (and the file they came from), and each run's directory,
+wall-clock time and own git state, for the report and for the evaluation script. The two git
+states differ when the command reuses a run that older code trained.
 
-AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. OpenAI
-Codex added the check on finished runs on 2026-12-02 at Ahad's.
+AI use: Claude Code (Opus 5.5) wrote this module on 2026-11-27 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex added the check on finished runs, and Claude Code moved
+part of it to training/train.py and added each run's git state.
 """
 
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import sys
 from datetime import datetime
@@ -29,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from training.parallel import run_jobs
-from training.train import ALGOS, DEFAULT_HPARAMS, REPO_ROOT, _git_commit, make_config, read_run_config, train
+from training.train import REPO_ROOT, _git_commit, read_run_config, settings_that_differ, train
 
 MAIN_SEEDS = (0, 1, 2, 3, 4)
 MAIN_TIMESTEPS = 1_000_000
@@ -41,17 +42,8 @@ def run_seed(algo: str, seed: int, timesteps: int, hparams: dict[str, Any], out_
              checkpoint_freq: int = 100_000, torch_threads: int = 1) -> dict[str, Any]:
     run_dir = Path(out_root) / algo / f"seed{seed}"
     if (run_dir / "model.zip").is_file() and (run_dir / "timing.json").is_file():
-        saved = read_run_config(run_dir)
         timing = json.loads((run_dir / "timing.json").read_text())
-        _, policy, history = ALGOS[algo]
-        expected = {"algo": algo, "seed": seed, "total_timesteps": timesteps, "policy": policy,
-                    "hparams": {**DEFAULT_HPARAMS, **hparams}, "env_config": dataclasses.asdict(make_config()),
-                    "population": "training", "history_len": history, "n_envs": 1, "device": "cpu",
-                    "torch_threads": torch_threads}
-        # Historical runs recorded the checkpoint files but omitted the interval.
-        if "checkpoint_freq" in saved:
-            expected["checkpoint_freq"] = checkpoint_freq
-        mismatches = [k for k, v in json.loads(json.dumps(expected)).items() if saved.get(k) != v]
+        mismatches = settings_that_differ(run_dir, algo, seed, timesteps, hparams, checkpoint_freq, torch_threads)
         steps = timing["env_steps"]
         if steps < timesteps:
             mismatches.append("completed steps")
@@ -68,7 +60,7 @@ def run_seed(algo: str, seed: int, timesteps: int, hparams: dict[str, Any], out_
         train(algo, seed=seed, total_timesteps=timesteps, hparams=hparams, out_root=out_root,
               run_name=run_dir.name, checkpoint_freq=checkpoint_freq, torch_threads=torch_threads)
         timing = json.loads((run_dir / "timing.json").read_text())
-    return {"seed": seed, "run_dir": str(run_dir), **timing}
+    return {"seed": seed, "run_dir": str(run_dir), "git": read_run_config(run_dir)["git"], **timing}
 
 
 def main_runs(
@@ -87,7 +79,7 @@ def main_runs(
     jobs = [dict(algo=algo, seed=s, timesteps=int(timesteps), hparams=hparams, out_root=str(out_root),
                  checkpoint_freq=checkpoint_freq) for s in seeds]
     started = datetime.now().isoformat(timespec="seconds")
-    git = _git_commit()  # the code the runs train with, read before training starts
+    git = _git_commit()  # this command's code, read before training starts
 
     def progress(job, result):
         status = f"FAILED: {result!r}" if isinstance(result, Exception) else \

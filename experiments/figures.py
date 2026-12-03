@@ -312,8 +312,9 @@ def results_secondary_table(summary, out: Path, tag: str, suffix: str = "",
         for j, c in enumerate(cols):
             r = _summ(summary, s, c)
             name = SCENARIO_LABELS[s] if j == 0 else ""
+            median = r["recovery_time_median"]  # a half step if it falls between two episodes, so keep the .5
             lines.append(f"{name} & {LABELS[c]} & {r['intervention_cost']:.2f} & {100 * r['recovery_rate']:.1f} & "
-                         f"{'--' if np.isnan(r['recovery_time_median']) else int(r['recovery_time_median'])} & "
+                         f"{'--' if np.isnan(median) else format(median, 'g')} & "
                          f"{r['gini_harvest']:.3f} & {r['total_harvest']:.2f}" + r" \\")
         if i < len(scenarios) - 1:
             lines.append(r"\midrule")

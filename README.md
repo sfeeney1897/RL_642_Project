@@ -2,7 +2,7 @@
 
 CSCE 642 course project, Fall 2026, by Sean Feeney and Ahad Hussain.
 
-Can a reinforcement-learning governor manage a shared resource for self-interested agents, including agents unlike those it saw in training? We test this in a simulated fishery that we built. Eight harvesters with different, hidden demands share a stock of fish that regrows. The governor's only tool is a charge on each unit of catch, and it sees only the stock and the recent catches and charges.
+Can a reinforcement-learning governor manage a shared resource for self-interested agents, even when they're far more aggressive than it usually saw in training? We test this in a simulated fishery that we built. Eight harvesters with different, hidden demands share a stock of fish that regrows. The governor's only tool is a charge on each unit of catch, and it sees only the stock and the recent catches and charges.
 
 We trained two governors: PPO with a five-step history, and RecurrentPPO, which learns its own memory. Then we tested the frozen policies in nine scenarios, against four baselines and an informed reference that knows every harvester.
 
@@ -42,7 +42,7 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
-To check the installation, run the tests. All 284 should pass, in under a minute:
+To check the installation, run the tests. All 301 should pass, in under a minute:
 
 ```
 python -m pytest
@@ -179,8 +179,7 @@ We used Claude Code (Anthropic's AI coding assistant, model Claude Opus 5.5) on 
 - **Simulator code.** Claude Code scaffolded the environment, the informed reference and their tests. Ahad then wrote the functions that make them work, with tests for them: the harvesters' requests, the catch and its allocation, the regrowth and the reward; the population sampler; the environment's step and observation history; the fleet-change schedule; and the informed reference's methods. From November 25, Claude Code wrote the pilot, baseline, tuning and scenario code.
 - **Learning code.** Claude Code wrote the training, tuning, evaluation, statistics and figure code at Sean's direction.
 - **Writing.** Claude Code drafted design notes, this README, parts of the report and the video's script, and built the video's slides. The report's AI-use section lists which parts.
-
-- **Review.** On December 2, at Ahad's request, OpenAI Codex, another AI coding assistant, reviewed the project. It corrected the statistics that compare a governor's selected and final policies, and made the main training script check a finished run's settings before reusing it, with tests for both. It also found a source for the report, and errors in the report, the video's script and the slides. Claude Code checked these points and made the corrections.
+- **Review.** On December 2, at Ahad's request, OpenAI Codex, another AI coding assistant, reviewed the project twice. It corrected the statistics that compare a governor's selected and final policies, and made the main training script check a finished run's settings before reusing it, with tests for both. It also found a source for the report, and errors in the report, the video's script and the slides. In its second review, it found that the tuning script could reuse a score made with other settings, that a rerun credited a reused model to newer code, that one table cut off half steps, and that the quick start accepted zero steps. Claude Code checked all of these points and made the corrections.
 
 We reviewed and tested all of it. Each module's docstring says what Claude Code and Codex wrote.
 

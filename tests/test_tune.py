@@ -1,8 +1,9 @@
 """Tests for tuning/tune.py, experiments/main_runs.py and training/parallel.py, using tiny
 step budgets (this checks the plumbing and the choosing rule, not learning).
 
-AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. OpenAI
-Codex added the last one on 2026-12-02 at Ahad's.
+AI use: Claude Code (Opus 5.5) wrote these tests on 2026-11-27 at Sean's request. On
+2026-12-02, at Ahad's, OpenAI Codex added the last one, and Claude Code added those about
+reusing finished runs.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import experiments.main_runs as main_runs_mod
+import training.train as train_mod
 import tuning.tune as tune_mod
 from experiments.main_runs import main as main_runs_cli
 from experiments.main_runs import main_runs
@@ -96,11 +99,18 @@ def test_summary_rejects_mismatched_validation_seeds():
 # --- end to end, tiny ------------------------------------------------------------------------
 
 
-def _tiny_tune(tmp_path, algo="ppo", base=TINY_PPO, space=None, seeds=(5,)):
+def _tiny_tune(tmp_path, algo="ppo", base=TINY_PPO, space=None, seeds=(5,), **changes):
     trials = make_trials(algo, space or {"learning_rate": [1e-3]})
-    return tune(algo, timesteps=128, train_seeds=seeds, val_seeds=range(10_100, 10_103), curve_episodes=2,
-                trials=trials, base_hparams=base, out_root=tmp_path / "runs", results_dir=tmp_path / "results",
-                checkpoint_freq=64, command="test")
+    settings = dict(timesteps=128, train_seeds=seeds, val_seeds=range(10_100, 10_103), curve_episodes=2,
+                    trials=trials, base_hparams=base, out_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                    checkpoint_freq=64, command="test")
+    return tune(algo, **{**settings, **changes})
+
+
+def _at_commit(monkeypatch, name):
+    """Make every record say that the code is at this commit."""
+    for module in (train_mod, tune_mod, main_runs_mod):
+        monkeypatch.setattr(module, "_git_commit", lambda: {"commit": name, "branch": "main", "dirty": False})
 
 
 def test_tiny_ppo_tuning_writes_every_output(tmp_path):
@@ -135,6 +145,45 @@ def test_rerun_reuses_finished_runs(tmp_path, monkeypatch):
     _tiny_tune(tmp_path)  # every eval.json exists, so nothing trains
 
 
+@pytest.fixture(scope="module")
+def finished_tuning(tmp_path_factory):
+    path = tmp_path_factory.mktemp("finished")
+    _tiny_tune(path)
+    return path
+
+
+@pytest.mark.parametrize("select_only", [False, True])
+@pytest.mark.parametrize("change,what", [
+    ({"timesteps": 256}, "total_timesteps"),
+    ({"base_hparams": {**TINY_PPO, "gamma": 0.9}}, "hparams"),
+    ({"val_seeds": range(10_100, 10_105)}, "validation episodes"),
+    ({"curve_episodes": 3}, "curve episodes"),
+])
+def test_a_score_made_with_other_settings_is_refused(finished_tuning, change, what, select_only):
+    record = finished_tuning / "results" / "ppo_chosen.json"
+    before = record.read_bytes()
+    with pytest.raises(ValueError, match=f"differs in {what}"):
+        _tiny_tune(finished_tuning, select_only=select_only, **change)
+    assert record.read_bytes() == before
+
+
+def test_other_settings_stop_the_tuner_before_it_trains_anything(tmp_path, monkeypatch):
+    _tiny_tune(tmp_path, trials=make_trials("ppo", {}))  # only the default trial
+    monkeypatch.setattr(tune_mod, "train", lambda *a, **k: pytest.fail("it trained before checking the finished run"))
+    with pytest.raises(ValueError, match="total_timesteps"):
+        _tiny_tune(tmp_path, timesteps=256)  # the default is finished, at 128 steps, and the other trial is missing
+
+
+def test_a_reused_trial_keeps_the_commit_that_trained_it(tmp_path, monkeypatch):
+    _at_commit(monkeypatch, "old")
+    _tiny_tune(tmp_path, trials=make_trials("ppo", {}))
+    _at_commit(monkeypatch, "new")
+    record = _tiny_tune(tmp_path)
+    trials = pd.read_csv(tmp_path / "results" / "ppo_trials.csv").set_index("trial")
+    assert trials["commit"].to_dict() == {"default": "old", "learning_rate-0.001": "new"}
+    assert record["git"]["commit"] == "new"  # the code that compared them
+
+
 def test_interrupted_run_is_set_aside_not_deleted(tmp_path):
     partial = tmp_path / "runs" / "ppo" / "default_seed5"
     partial.mkdir(parents=True)
@@ -151,7 +200,7 @@ def test_select_only_trains_nothing(tmp_path, monkeypatch):
     trials = make_trials("ppo", {"learning_rate": [1e-3]})
     record = tune("ppo", timesteps=128, train_seeds=(5,), val_seeds=range(10_100, 10_103), curve_episodes=2,
                   trials=trials, base_hparams=TINY_PPO, out_root=tmp_path / "runs",
-                  results_dir=tmp_path / "results", select_only=True)
+                  results_dir=tmp_path / "results", checkpoint_freq=64, select_only=True)
     assert record["n_training_runs"] == 2
 
 
@@ -200,6 +249,32 @@ def test_main_runs_trains_each_seed_once(tmp_path):
     mtime = (tmp_path / "runs" / "ppo" / "seed0" / "model.zip").stat().st_mtime
     main_runs("ppo", TINY_PPO, **kwargs)  # finished seeds are skipped
     assert (tmp_path / "runs" / "ppo" / "seed0" / "model.zip").stat().st_mtime == mtime
+
+
+def test_a_reused_model_keeps_the_commit_that_trained_it(tmp_path, monkeypatch):
+    kwargs = dict(timesteps=64, workers=1, out_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                  checkpoint_freq=64)
+    _at_commit(monkeypatch, "old")
+    main_runs("ppo", TINY_PPO, seeds=[0], **kwargs)
+    _at_commit(monkeypatch, "new")
+    manifest = main_runs("ppo", TINY_PPO, seeds=[0, 1], **kwargs)
+    assert [r["git"]["commit"] for r in manifest["runs"]] == ["old", "new"]
+    assert manifest["git"]["commit"] == "new"  # the code that the command ran
+
+
+def test_a_run_saved_before_a_setting_existed_is_reused(tmp_path):
+    kwargs = dict(seeds=[0], timesteps=64, workers=1, out_root=tmp_path / "runs", results_dir=tmp_path / "results",
+                  checkpoint_freq=64)
+    main_runs("ppo", TINY_PPO, **kwargs)
+    path = tmp_path / "runs" / "ppo" / "seed0" / "run_config.json"
+    config = json.loads(path.read_text())
+    del config["env_config"]["growth_noise_sigma"]  # our main runs were saved before it existed
+    path.write_text(json.dumps(config))
+    main_runs("ppo", TINY_PPO, **kwargs)
+    config["env_config"]["tau_max"] = 2.0  # a simulator that really was different
+    path.write_text(json.dumps(config))
+    with pytest.raises(RuntimeError, match="differs in env_config"):
+        main_runs("ppo", TINY_PPO, **kwargs)
 
 
 def test_main_runs_cli_reads_the_hparams_file(tmp_path):

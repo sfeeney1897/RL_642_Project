@@ -34,7 +34,7 @@ Each block names the slide that's on screen while you speak. The slides are in `
 
 On screen: the title, both names, CSCE 642, and one fish stock with a well-set charge and with no charge.
 
-> Hi, I'm Ahad Hussain. With Sean Feeney, our project asks one question: can a reinforcement-learning governor manage a shared resource for self-interested agents, including agents unlike any it saw in training?
+> Hi, I'm Ahad Hussain. With Sean Feeney, our project asks one question: can reinforcement learning teach a governor to manage a shared fishery, even when the fleet is far more aggressive than it usually saw in training?
 
 ### Slide 2: The problem
 
@@ -47,7 +47,7 @@ On screen:
 
 ### Slide 3: Why it's sequential
 
-On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`. The plotted stock is the one at the start of each step, after regrowth. That's why the informed reference's line is at 62.5% of capacity, although it leaves 50% in the water after each catch.
+On screen: the stock and the charge over the first 20 steps of one episode, under no charge, the stock rule and the informed reference. It's the episode in `report/figures/episode.pdf`. The plotted stock is the one at the start of each step, after regrowth. That's why the informed reference's line is at 62.5% of capacity, although it leaves about 50% in the water after each catch once the stock has recovered.
 
 > The problem is sequential: the fish left in the water regrow, so today's charge shapes tomorrow's stock. In this episode, with no charge, a single step takes the stock from 30 percent of capacity to about 2. Good controllers charge heavily while the stock is low, then leave about half of capacity in the water, which is where it regrows fastest.
 
@@ -118,7 +118,7 @@ Every number above comes from our own runs (200-step evaluation, 500 held-out ep
 
 | Claim in the script | Source |
 |---|---|
-| With no charge, one step takes the stock from 30% of capacity to about 2% | 0.30K to 0.0224K, the episode in `report/figures/episode.pdf` |
+| With no charge, one step takes the stock from 30% of capacity to about 2% (and a second to under 1%, on the slide) | 0.30K, then 0.0224K and 0.0017K, the episode in `report/figures/episode.pdf` |
 | Good controllers leave about half of capacity in the water | After step 50 of that episode, the median after each catch is 0.50K for the informed reference and 0.45K for the stock rule |
 | The stock rule comes within about 0.1 of the informed reference on the training mix | 8.70 vs 8.82, `report/tables/results_main.tex` |
 | About 25 min per PPO seed and almost 6 h per RecurrentPPO seed | `experiments/results/main_runs_*.json` |
