@@ -47,7 +47,7 @@ This track is the critical path: the real experiments can't start until the simu
 **Deliverables**
 
 - [x] **Wed Dec 2** · **README.** Setup, tests, a three-minute quick start (`python quickstart.py`), and how to reproduce each result, with run times. Claude Code wrote it. It ran the setup, the tests, the quick start, and every pilot and figure command in a plain copy of the repository, as a grader with the zip would, and the pilot results came out the same. It did not rerun the governors' tuning, training or evaluation, which take hours.
-- [x] **Thu Dec 3** · **Video, Part 1.** Recorded in Ahad's own words. Claude Code edited it and matched `video/script.md` and `video/slides.pdf` to it. The result is `video/part1.mp4` (3:34). `video/script.md` lists the sentences that can go from it, so that the video stays under 5 minutes.
+- [x] **Thu Dec 3** · **Video, Part 1.** Recorded in Ahad's own words. Claude Code edited it and matched `video/script.md` and `video/slides.pdf` to it. The result was `video/part1.mp4` (3:34). `video/script.md` lists the sentences that can go from it, so that the video stays under 5 minutes. Once it was joined into `video/final.mp4`, Sean removed it from the repository on Dec 3; git history still has it.
 - [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
 
 ## Sean: learning and evaluation

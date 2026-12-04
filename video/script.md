@@ -4,7 +4,8 @@ The course asks for a video of 5 minutes or less, in mp4, that summarizes the pr
 
 The video is for someone who has never seen the project. The slides use the report's names. Ahad explains the problem in everyday words: the lake is the fishery, the fee is the charge, a greedy person is an aggressive harvester, a game is an episode, and points are the reward. From slide 6 on, we use the report's names out loud too. The small print at the bottom of the slides has the statistics.
 
-- **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It's in `video/part1.mp4`, and takes 3:34.
+- **Part 1 is recorded.** Ahad reads slides 1 to 6: the fishery, the charge, how a governor learns, and our two benchmarks. It was `video/part1.mp4`, and took 3:34.
+- **The finished video is `video/final.mp4`** (4:47, https://youtu.be/UGIPJYOC1Xg). It joins both parts as "How to finish the video" says. `video/part1.mp4` was removed from the repository after that, and git history still has it.
 - **Sean reads Part 2,** slides 7 to 11: the two governors, their training, the results, and what we learned. Sean is also responsible for the finished video.
 - **Five minutes is the limit, so aim for about 1:50 in Part 2.** If you run long, leave out the sentence marked *(cut if long)*. Part 1 has to get about 25 seconds shorter too (see "How to finish the video").
 
