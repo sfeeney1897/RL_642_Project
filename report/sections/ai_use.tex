@@ -21,7 +21,6 @@
 \section*{AI Use and Code Attribution}
 \addcontentsline{toc}{section}{AI Use and Code Attribution}
 
-\todo{Sean: check what this says about the learning track and your sections, and update it if you rewrite them. Both: make sure we have reviewed all of it and can explain any part, as it says below. Then delete this marker.}
 We used two AI coding assistants on this project, as the course's AI
 policy\footnote{\url{https://people.engr.tamu.edu/guni/csce642/policies.html}}
 allows, and we disclose it here: Claude Code~\cite{anthropic2026claudecode}, on
@@ -34,9 +33,16 @@ functions that make them work, with tests for them: the harvesters' requests,
 the catch and its allocation, the regrowth and the reward; the population
 sampler; the environment's step and observation history; the fleet-change
 schedule; and the informed reference's methods. From November 25, Claude Code
-wrote the pilot, baseline, tuning and scenario code. On the learning track, it
-wrote the training, tuning, evaluation, statistics and figure code at Sean's
-direction. Each module's docstring says what an AI tool wrote.
+wrote the pilot, baseline, tuning and scenario code. On the learning track,
+Claude Code wrote the code at Sean's direction: the training script, the
+evaluation harness and the metrics on November~24; the hyperparameter search and
+the launcher for the main runs on November~27 and~28; and the checkpoint
+selection, the held-out evaluation, the statistics and the results figures on
+November~29. Sean decided what to run, including cutting the recurrent governor's
+tuning trials to one seed and 300{,}000 steps to fit our compute
+(Section~\ref{sec:params-rl}). Choosing each seed's policy by its validation
+return (Section~\ref{sec:methods}) was Claude Code's suggestion after the main
+runs, and Sean accepted it. Each module's docstring says what an AI tool wrote.
 
 \paragraph{Writing.} Claude Code set up this report's structure and drafted the
 abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
@@ -44,8 +50,10 @@ abstract and Sections~\ref{sec:intro}--\ref{sec:formulation},
 \ref{sec:discussion} and~\ref{sec:conclusion}, from our proposal and survey, the
 code and our result files. Codex drafted Sections~\ref{sec:methods}, \ref{sec:setup},
 \ref{sec:params-rl} and~\ref{sec:results} and Appendix~\ref{app:h400} from our
-result files, and Claude Code corrected and completed those drafts. Claude Code
-also drafted our design notes and the README, and helped edit the rest of the text.
+result files, and Claude Code corrected and completed those drafts. On
+December~3, at Sean's request, Claude Code checked every number in those four
+sections against our result files and corrected the sentences that said more than
+the data. Claude Code also drafted our design notes and the README, and helped edit the rest of the text.
 
 \paragraph{Video.} Claude Code drafted the video's script and built its slides. It
 rewrote both on December~3, after the review described below. Ahad recorded the
