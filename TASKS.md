@@ -48,7 +48,7 @@ This track is the critical path: the real experiments can't start until the simu
 
 - [x] **Wed Dec 2** · **README.** Setup, tests, a three-minute quick start (`python quickstart.py`), and how to reproduce each result, with run times. Claude Code wrote it. It ran the setup, the tests, the quick start, and every pilot and figure command in a plain copy of the repository, as a grader with the zip would, and the pilot results came out the same. It did not rerun the governors' tuning, training or evaluation, which take hours.
 - [x] **Thu Dec 3** · **Video, Part 1.** Recorded in Ahad's own words. Claude Code edited it and matched `video/script.md` and `video/slides.pdf` to it. The result was `video/part1.mp4` (3:34). `video/script.md` lists the sentences that can go from it, so that the video stays under 5 minutes. Once it was joined into `video/final.mp4`, Sean removed it from the repository on Dec 3; git history still has it.
-- [ ] **Thu Dec 3** · **Final PDF** (moved from Sean on Tue Dec 1). Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it.
+- [x] **Fri Dec 4** (moved from Thu Dec 3, and from Sean on Tue Dec 1) · **Final PDF.** Put the video and GitHub links at the top, compile, check every citation and reference, and zip the repo (it stays private; Claude's call, Dec 1). Claude Code assembles and checks it, and Ahad uploads it. Done Dec 4: Claude Code built it, checked its links, references, spelling and newest numbers, and reran the 200-step evaluation from `models/` on Ahad's Mac, with the same results.
 
 ## Sean: learning and evaluation
 
@@ -78,12 +78,12 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 - RecurrentPPO against the tuned stock rule: clearly ahead with recruitment shocks (+0.15 [+0.13, +0.18]) and aggressive entry, but at 100% aggressive the lead (+0.41 [−0.10, +0.77]) is not clear once seed variation counts. The report's main claim needs agreeing on.
 - At 400 steps, the ranking with all-aggressive fleets and both governors' depletion rates are the same. (Corrected on Dec 2: nine of the 99 depletion rates do rise, most of all the adaptive rule's with recruitment shocks, from 8.0% to 14.4%.)
 
-**Report sections** (draft by Wed Dec 2). OpenAI Codex drafted all four and the appendix on Dec 2, at Ahad's request, and Claude Code corrected and completed them. Left: Sean edits or replaces them, checks what `ai_use.tex` says about the learning track, and ticks these boxes.
+**Report sections** (draft by Wed Dec 2). OpenAI Codex drafted all four and the appendix on Dec 2, at Ahad's request, and Claude Code corrected and completed them. Done Dec 3: at Sean's request, Claude Code checked every number in them against the result files and corrected the sentences that said more than the data (PR #12), and updated what `ai_use.tex` says about the learning track (PR #14).
 
-- [ ] Methods: the two governors, observation design, training setup (`methods.tex`)
-- [ ] Experimental setup and evaluation protocol (`setup.tex`)
-- [ ] Results, with figures and tables (`results.tex`)
-- [ ] How the RL hyperparameters were chosen (`params_rl.tex`)
+- [x] Methods: the two governors, observation design, training setup (`methods.tex`)
+- [x] Experimental setup and evaluation protocol (`setup.tex`)
+- [x] Results, with figures and tables (`results.tex`)
+- [x] How the RL hyperparameters were chosen (`params_rl.tex`)
 
 **Deliverables**
 
@@ -96,7 +96,7 @@ Status on Mon Nov 30: the tuning, main runs, evaluation and statistics are done.
 - [x] **Tue Nov 17 – Wed Nov 18** · **Kickoff, as a pair.** Settle the open choices: whether the governor sees requested extraction Q or actual catch H, the harvester types, and the ranges for the pilot runs. Then freeze the interface both tracks build against: the observation and action spaces, the keys in each step's `info` dict, and the config format. Status on Nov 22: Ahad decided that the governor sees H (not Q), that a population's composition is a random draw, and that the history starts as zeros at reset. The interface is written up in `docs/design/fishery-env.md`, and Sean's OK on all of it is pending in the Handoff 1 PR. The pilot ranges come with the pilot runs. Done: PR #1 (Handoff 1) froze the interface on Nov 22, Sean built the whole learning track on it, and the pilot sweep set the ranges on Nov 25.
 - [ ] **Ongoing** · **Code review.** Each of you reviews the other's code before it lands on `main`.
 - [x] **Tue Dec 1** (moved from Mon Nov 30) · **Results review.** The report's main claim: both learned governors match the tuned stock rule in-distribution; under zero-shot shifts to more aggressive fleets, memory is what makes learning generalize (RecurrentPPO − PPO at 100% aggressive: +5.75, 95% CI [+0.97, +12.82]); and neither clearly beats the stock rule once seed variation counts (+0.41 [−0.10, +0.77]). `report/sections/results.tex` has the numbers. Dec 2, after a review by OpenAI Codex: the report and the video now say that the *recurrent governor* generalizes, rather than that *memory* is what makes it generalize, because the two governors also differ in their inputs and hyperparameters. They also say that the result depends on the checkpoint rule: the final recurrent policies deplete 54.2% of the all-aggressive episodes, against 0.6% for the selected ones.
-- [ ] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of merits and deficiencies, and the conclusion. Claude Code drafted them on Dec 2, and corrected them after the Codex review. Left: Sean edits them.
+- [x] **Wed Dec 2** · **Shared writing.** The abstract, the discussion of merits and deficiencies, and the conclusion. Claude Code drafted them on Dec 2, and corrected them after the Codex review. Sean's changes came on Dec 3 (PR #12).
 - [ ] **Thu Dec 3** · **Proofreading.** Proofread each other's sections. The video has no joint intro any more: we record separately, Ahad opens it and Sean closes it.
 - [ ] **Fri Dec 4** · **Submit by 11:59pm.** One of you uploads the report to Canvas. Each of you uploads your own contribution statement.
 

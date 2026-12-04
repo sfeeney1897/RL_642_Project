@@ -6,6 +6,10 @@
 % experiments/evaluate.py (the episodes), evaluation/metrics.py (the metrics) and
 % experiments/stats.py (the intervals). The zero-catch episodes are in
 % experiments/results/eval_h200_summary.csv (zero_harvest_episodes).
+% Dec 4 (Claude Code): the repeated 200-step evaluation is the README's "Without
+% retraining" commands, run on Ahad's Mac (Apple M1, macOS) in a copy of main (9d1e0e4).
+% Over all 99 means, 90 differences and their intervals, the largest difference from
+% eval_h200_summary.csv and stats_h200.csv is 0.0000046.
 % ============================================================================
 \section{Experimental Setup}
 \label{sec:setup}
@@ -37,7 +41,10 @@ any noise, whatever the controller does, so we can compare controllers episode b
 episode. The governors act deterministically, with the mean of their action
 distribution. The main evaluation lasts 200 steps per episode, like training. A
 second one lasts 400, to catch depletion that comes late
-(Appendix~\ref{app:h400}).
+(Appendix~\ref{app:h400}). We repeated the 200-step evaluation from the saved
+policies on a second computer, an Apple laptop instead of a Windows PC. Every mean
+return and every interval agreed to within 0.00001, and every depletion rate was the
+same.
 
 \paragraph{Metrics.} Our main metric is the \textbf{discounted return},
 $\sum_t \gamma_G^t R_t$ with $\gamma_G = 0.99$. We also report:
